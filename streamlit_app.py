@@ -193,9 +193,19 @@ with tab2:
         })
         
         predictions = {}
-        for comp, model in models.items():
-            proba = model.predict_proba(patient_data)[0][1] * 100
-            predictions[comp] = proba
+for comp, model in models.items():
+    if comp == 'arf':
+        arf_data = pd.DataFrame({
+            'pf_icu':   [post_op_pf],
+            'pao2_icu': [post_op_pao2],
+            'peep_icu': [4],
+            'mv_hours': [intubation_time],
+            'age':      [age],
+        })
+        proba = model.predict_proba(arf_data)[0][1] * 100
+    else:
+        proba = model.predict_proba(patient_data)[0][1] * 100
+    predictions[comp] = proba
         
         def get_risk(risk):
             if risk >= 60: return "🔴 Високий ризик", "#DC2626"
