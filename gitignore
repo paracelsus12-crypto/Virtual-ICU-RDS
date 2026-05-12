@@ -1,0 +1,76 @@
+# ===========================
+# Python
+# ===========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+.env/
+pythonenv*/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+
+# ===========================
+# Environment & Secrets
+# ===========================
+.env
+.env.*
+*.env
+secrets.py
+config/secrets.yml
+
+# ===========================
+# IDEs & Editors
+# ===========================
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# ===========================
+# OS
+# ===========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===========================
+# Logs & Databases
+# ===========================
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# ===========================
+# Testing & Coverage
+# ===========================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+coverage.xml
+
+# ===========================
+# Misc
+# ===========================
+*.bak
+*.tmp
+*.orig

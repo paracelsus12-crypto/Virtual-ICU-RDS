@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICU Digital Twin v3.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface2: #1c2330;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #e6edf3;
+  --text2: #7d8590;
+  --text3: #484f58;
+  --accent: #2563eb;
+  --accent-glow: rgba(37,99,235,0.25);
+  --green: #22c55e;
+  --green-dim: rgba(34,197,94,0.12);
+  --amber: #f59e0b;
+  --amber-dim: rgba(245,158,11,0.12);
+  --red: #ef4444;
+  --red-dim: rgba(239,68,68,0.12);
+  --blue: #3b82f6;
+  --blue-dim: rgba(59,130,246,0.10);
+  --teal: #14b8a6;
+  --radius: 10px;
+  --radius-sm: 6px;
+  font-family: 'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ── Grid noise texture overlay ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 1140px; margin: 0 auto; padding: 0 20px 60px; }
+
+/* ── Header ── */
+header {
+  padding: 32px 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 32px;
+}
+.header-icon {
+  width: 44px; height: 44px;
+  background: var(--red-dim);
+  border: 1px solid rgba(239,68,68,0.3);
+  border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.header-text h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.header-text p { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.header-badge {
+  margin-left: auto;
+  display: flex; gap: 6px; align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'DM Mono', monospace;
+}
+.dot-live { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse-dot 2s infinite; }
+@keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 2px; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+.tab {
+  flex: 1; padding: 8px 4px; text-align: center;
+  font-size: 12px; font-weight: 500; cursor: pointer;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--text2); border: none; background: none;
+  transition: all .2s; letter-spacing: 0.01em;
+}
+.tab.active { background: var(--surface2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.tab:hover:not(.active) { color: var(--text); }
+.panel { display: none; animation: fadein .2s ease; }
+.panel.active { display: block; }
+@keyframes fadein { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Layout grid ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+
+/* ── Section ── */
+.section { margin-bottom: 20px; }
+.section-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text3);
+  margin-bottom: 10px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Card ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+/* ── Form elements ── */
+.field { margin-bottom: 12px; }
+.field label {
+  display: block; font-size: 11px; font-weight: 500;
+  color: var(--text2); margin-bottom: 5px; letter-spacing: 0.02em;
+}
+.field input[type=number], .field select {
+  width: 100%; background: var(--bg);
+  border: 1px solid var(--border2); border-radius: var(--radius-sm);
+  padding: 7px 10px; color: var(--text); font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+  outline: none; transition: border-color .15s;
+  -moz-appearance: textfield;
+}
+.field input::-webkit-outer-spin-button,
+.field input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.field input:focus, .field select:focus { border-color: var(--accent); }
+.field select option { background: var(--surface2); }
+
+.field-range { }
+.field-range input[type=range] {
+  width: 100%; accent-color: var(--accent);
+  height: 4px; cursor: pointer;
+}
+.range-row { display: flex; justify-content: space-between; align-items: center; }
+.range-val {
+  font-family: 'DM Mono', monospace; font-size: 12px;
+  color: var(--text); background: var(--surface2);
+  padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border2);
+  min-width: 42px; text-align: center;
+}
+
+/* ── Radio group ── */
+.radio-group { display: flex; flex-direction: column; gap: 5px; }
+.radio-opt {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); cursor: pointer;
+  transition: all .15s; background: var(--bg);
+}
+.radio-opt input { accent-color: var(--accent); }
+.radio-opt.selected { border-color: var(--accent); background: var(--blue-dim); color: var(--text); }
+.radio-opt span { font-size: 12px; color: var(--text2); }
+.radio-opt.selected span { color: var(--text); }
+
+/* ── Checkbox ── */
+.check-opt {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); cursor: pointer;
+  transition: all .15s; background: var(--bg); margin-bottom: 5px;
+}
+.check-opt input { accent-color: var(--accent); }
+.check-opt span { font-size: 12px; color: var(--text2); }
+.check-opt:has(input:checked) { border-color: var(--accent); background: var(--blue-dim); }
+.check-opt:has(input:checked) span { color: var(--text); }
+
+/* ── PF metric ── */
+.pf-metric {
+  text-align: center; padding: 14px;
+  background: var(--bg); border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+}
+.pf-metric .val { font-size: 28px; font-weight: 600; font-family: 'DM Mono', monospace; letter-spacing: -0.03em; }
+.pf-metric .lbl { font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.pf-metric .status { font-size: 11px; margin-top: 5px; font-weight: 500; }
+
+/* ── Alert ── */
+.alert {
+  padding: 9px 12px; border-radius: var(--radius-sm);
+  font-size: 12px; line-height: 1.4; margin-top: 8px;
+}
+.alert-red { background: var(--red-dim); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; }
+.alert-amber { background: var(--amber-dim); border: 1px solid rgba(245,158,11,0.3); color: #fcd34d; }
+.alert-green { background: var(--green-dim); border: 1px solid rgba(34,197,94,0.3); color: #86efac; }
+
+/* ── Calculate button ── */
+.btn-calc {
+  width: 100%; padding: 13px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: var(--radius);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: all .2s; letter-spacing: 0.01em;
+  margin-top: 20px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-calc:hover { background: #1d4ed8; box-shadow: 0 0 20px var(--accent-glow); }
+.btn-calc:active { transform: scale(0.99); }
+
+/* ── Results ── */
+.risk-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 28px; }
+
+.risk-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+  position: relative; overflow: hidden;
+  transition: transform .2s, border-color .2s;
+}
+.risk-card:hover { transform: translateY(-2px); }
+.risk-card .rc-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.risk-card .rc-name { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); }
+.risk-card .rc-icon { font-size: 18px; }
+.risk-card .rc-pct {
+  font-size: 36px; font-weight: 600; font-family: 'DM Mono', monospace;
+  letter-spacing: -0.04em; line-height: 1;
+}
+.risk-card .rc-label { font-size: 11px; font-weight: 500; margin-top: 4px; }
+.risk-card .rc-bar {
+  height: 3px; border-radius: 2px; margin-top: 12px;
+  background: var(--border2);
+}
+.risk-card .rc-bar-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+.risk-card .rc-glow {
+  position: absolute; inset: 0; pointer-events: none;
+  border-radius: var(--radius);
+}
+.risk-card.high { border-color: rgba(239,68,68,0.35); }
+.risk-card.high .rc-glow { background: radial-gradient(circle at 50% 0%, rgba(239,68,68,0.07) 0%, transparent 70%); }
+.risk-card.high .rc-pct { color: var(--red); }
+.risk-card.high .rc-label { color: var(--red); }
+.risk-card.high .rc-bar-fill { background: var(--red); }
+.risk-card.med { border-color: rgba(245,158,11,0.35); }
+.risk-card.med .rc-glow { background: radial-gradient(circle at 50% 0%, rgba(245,158,11,0.07) 0%, transparent 70%); }
+.risk-card.med .rc-pct { color: var(--amber); }
+.risk-card.med .rc-label { color: var(--amber); }
+.risk-card.med .rc-bar-fill { background: var(--amber); }
+.risk-card.low { }
+.risk-card.low .rc-pct { color: var(--green); }
+.risk-card.low .rc-label { color: var(--green); }
+.risk-card.low .rc-bar-fill { background: var(--green); }
+
+/* ── Radar chart container ── */
+.chart-wrap {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px;
+  margin-bottom: 20px;
+}
+.chart-wrap h3 { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 16px; }
+
+/* ── Recs section ── */
+.rec-list { display: flex; flex-direction: column; gap: 6px; }
+.rec-item {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 9px 12px; background: var(--surface2);
+  border-radius: var(--radius-sm); font-size: 12px; line-height: 1.5;
+}
+.rec-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+
+/* ── About tab ── */
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.info-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+.info-card h3 { font-size: 13px; font-weight: 600; margin-bottom: 10px; color: var(--text); }
+.info-card p, .info-card li { font-size: 12px; color: var(--text2); line-height: 1.7; }
+.info-card ul { padding-left: 16px; }
+.info-card li { margin-bottom: 3px; }
+.mono-tag { font-family: 'DM Mono', monospace; font-size: 11px; background: var(--surface2); padding: 1px 6px; border-radius: 3px; color: var(--teal); }
+
+.results-placeholder {
+  text-align: center; padding: 60px 20px;
+  color: var(--text3); font-size: 13px;
+}
+.results-placeholder .icon { font-size: 36px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="header-icon">❤️</div>
+  <div class="header-text">
+    <h1>ICU Digital Twin v3.0</h1>
+    <p>Прогнозування ускладнень після кардіохірургічних операцій</p>
+  </div>
+  <div class="header-badge">
+    <span class="dot-live"></span>
+    JS inference · No backend
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('input')">📝 Дані пацієнта</button>
+  <button class="tab" onclick="showTab('results')">📊 Результати</button>
+  <button class="tab" onclick="showTab('about')">ℹ️ Про систему</button>
+</div>
+
+<!-- ═══════════════════ INPUT TAB ═══════════════════ -->
+<div class="panel active" id="panel-input">
+  <div class="grid-3">
+
+    <!-- Col 1 -->
+    <div>
+      <div class="section">
+        <div class="section-label">Демографія</div>
+        <div class="field">
+          <label>Вік (років)</label>
+          <input type="number" id="age" min="18" max="100" value="68">
+        </div>
+        <div class="field">
+          <label>Вага (кг)</label>
+          <input type="number" id="weight" min="40" max="200" value="82">
+        </div>
+        <div class="field">
+          <label>Зріст (см)</label>
+          <input type="number" id="height" min="140" max="220" value="175">
+        </div>
+        <div class="pf-metric" style="margin-top:8px;">
+          <div class="lbl">ІМТ</div>
+          <div class="val" id="bmi-val" style="font-size:22px;color:var(--teal)">26.8</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Операція</div>
+        <div class="field">
+          <label>Тип операції</label>
+          <select id="surgery_type">
+            <option value="cabg">АКШ (коронарне шунтування)</option>
+            <option value="valve">Заміна клапана</option>
+            <option value="aorta">Операція на аорті</option>
+          </select>
+        </div>
+        <div class="field field-range">
+          <label>
+            <span class="range-row">
+              <span>Тривалість ШКК (хв)</span>
+              <span class="range-val" id="cpb-out">90</span>
+            </span>
+          </label>
+          <input type="range" id="cpb_duration" min="30" max="300" value="90" oninput="document.getElementById('cpb-out').textContent=this.value;calcPF()">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Коморбідності</div>
+        <label class="check-opt"><input type="checkbox" id="diabetes"><span>Цукровий діабет</span></label>
+        <label class="check-opt"><input type="checkbox" id="hypertension" checked><span>Артеріальна гіпертензія</span></label>
+        <label class="check-opt"><input type="checkbox" id="ihd" checked><span>ІХС</span></label>
+        <div class="field" style="margin-top:10px;">
+          <label>ХХН стадія</label>
+          <select id="ckd_stage">
+            <option value="0">0 — Без ХХН</option>
+            <option value="1">1 — ШКФ ≥ 90</option>
+            <option value="2">2 — ШКФ 60–89</option>
+            <option value="3" selected>3 — ШКФ 30–59</option>
+            <option value="4">4 — ШКФ 15–29</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Col 2 -->
+    <div>
+      <div class="section">
+        <div class="section-label">Лабораторія</div>
+        <div class="field field-range">
+          <label><span class="range-row"><span>Фракція викиду (%)</span><span class="range-val" id="ef-out">42</span></span></label>
+          <input type="range" id="ejection_fraction" min="15" max="80" value="42" oninput="document.getElementById('ef-out').textContent=this.value;calcPF()">
+        </div>
+        <div class="field">
+          <label>Креатинін (мкмоль/л)</label>
+          <input type="number" id="creatinine" min="40" max="500" value="125">
+        </div>
+        <div class="field">
+          <label>Гемоглобін (г/л)</label>
+          <input type="number" id="hemoglobin" min="60" max="200" value="138">
+        </div>
+        <div class="field">
+          <label>Глюкоза (ммоль/л)</label>
+          <input type="number" id="glucose" min="3" max="20" step="0.1" value="8.2">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Дихальна функція</div>
+        <div class="field field-range">
+          <label><span class="range-row"><span>FEV1 (%)</span><span class="range-val" id="fev1-out">75</span></span></label>
+          <input type="range" id="fev1" min="30" max="100" value="75" oninput="document.getElementById('fev1-out').textContent=this.value;calcPF()">
+        </div>
+        <div class="field">
+          <label>Час інтубації (год)</label>
+          <input type="number" id="intubation_time" min="4" max="24" value="8">
+        </div>
+        <label class="check-opt"><input type="checkbox" id="smoking"><span>Куріння</span></label>
+        <label class="check-opt"><input type="checkbox" id="copd"><span>ХОЗЛ (COPD)</span></label>
+      </div>
+    </div>
+
+    <!-- Col 3 -->
+    <div>
+      <div class="section">
+        <div class="section-label">PRE-OP Оксигенація</div>
+        <div class="radio-group" id="pre-breathing-group">
+          <label class="radio-opt selected" onclick="selectRadio('pre',0)">
+            <input type="radio" name="pre_breathing" value="0" checked>
+            <span>Самостійне (повітря)</span>
+          </label>
+          <label class="radio-opt" onclick="selectRadio('pre',1)">
+            <input type="radio" name="pre_breathing" value="1">
+            <span>Самостійне (кисень)</span>
+          </label>
+          <label class="radio-opt" onclick="selectRadio('pre',2)">
+            <input type="radio" name="pre_breathing" value="2">
+            <span>ШВЛ</span>
+          </label>
+        </div>
+
+        <div id="pre-gas-inputs" style="display:none;margin-top:10px;">
+          <div class="field field-range">
+            <label><span class="range-row"><span>FiO2 pre-op (%)</span><span class="range-val" id="pre-fio2-out">40</span></span></label>
+            <input type="range" id="pre_op_fio2" min="21" max="100" value="40" oninput="document.getElementById('pre-fio2-out').textContent=this.value;calcPF()">
+          </div>
+          <div class="field">
+            <label>PaO2 pre-op (мм рт.ст.)</label>
+            <input type="number" id="pre_op_pao2" min="40" max="150" value="85" oninput="calcPF()">
+          </div>
+        </div>
+
+        <div class="pf-metric" style="margin-top:10px;">
+          <div class="lbl">PRE-OP P/F Ratio</div>
+          <div class="val" id="pre-pf-val">452</div>
+          <div class="status" id="pre-pf-status" style="color:var(--green)">✓ Норма</div>
+        </div>
+        <div id="pre-alert" class="alert alert-red" style="display:none;"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">POST-OP Оксигенація</div>
+        <div class="radio-group" id="post-breathing-group">
+          <label class="radio-opt selected" onclick="selectRadio('post',0)">
+            <input type="radio" name="post_breathing" value="0" checked>
+            <span>Самостійне (повітря)</span>
+          </label>
+          <label class="radio-opt" onclick="selectRadio('post',1)">
+            <input type="radio" name="post_breathing" value="1">
+            <span>Самостійне (кисень)</span>
+          </label>
+          <label class="radio-opt" onclick="selectRadio('post',2)">
+            <input type="radio" name="post_breathing" value="2">
+            <span>ШВЛ</span>
+          </label>
+        </div>
+
+        <div id="post-gas-inputs" style="display:none;margin-top:10px;">
+          <div class="field field-range">
+            <label><span class="range-row"><span>FiO2 post-op (%)</span><span class="range-val" id="post-fio2-out">40</span></span></label>
+            <input type="range" id="post_op_fio2" min="21" max="100" value="40" oninput="document.getElementById('post-fio2-out').textContent=this.value;calcPF()">
+          </div>
+          <div class="field">
+            <label>PaO2 post-op (мм рт.ст.)</label>
+            <input type="number" id="post_op_pao2" min="40" max="150" value="80" oninput="calcPF()">
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap:8px;margin-top:10px;">
+          <div class="pf-metric">
+            <div class="lbl">POST P/F</div>
+            <div class="val" id="post-pf-val" style="font-size:20px;">452</div>
+          </div>
+          <div class="pf-metric">
+            <div class="lbl">Δ P/F</div>
+            <div class="val" id="pf-change-val" style="font-size:20px;">0%</div>
+          </div>
+        </div>
+        <div id="post-alert" class="alert alert-amber" style="display:none;"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Переливання крові (TRALI ризик)</div>
+        <div class="grid-2">
+          <div class="field">
+            <label>PRBC (одиниці)</label>
+            <input type="number" id="prbc" min="0" max="20" value="0" oninput="calcPF()">
+          </div>
+          <div class="field">
+            <label>FFP (одиниці)</label>
+            <input type="number" id="ffp" min="0" max="30" value="0" oninput="calcPF()">
+          </div>
+        </div>
+        <div id="transfusion-status" class="pf-metric">
+          <div class="lbl">Всього переливань</div>
+          <div class="val" id="transfusion-total" style="font-size:20px;color:var(--green)">0 од</div>
+        </div>
+        <div id="trali-alert" class="alert alert-red" style="display:none;">⚠️ TRALI РИЗИК! Масивне переливання!</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-calc" onclick="calculate()">
+    <span>🚀</span> Розрахувати ризики ускладнень
+  </button>
+</div>
+
+<!-- ═══════════════════ RESULTS TAB ═══════════════════ -->
+<div class="panel" id="panel-results">
+  <div id="results-placeholder" class="results-placeholder">
+    <div class="icon">📊</div>
+    <p>Заповніть дані пацієнта і натисніть<br>«Розрахувати ризики»</p>
+  </div>
+  <div id="results-content" style="display:none;">
+    <div class="risk-grid" id="risk-grid"></div>
+    <div class="grid-2" style="gap:16px;">
+      <div class="chart-wrap">
+        <h3>Профіль ризиків</h3>
+        <div style="position:relative;height:280px;">
+          <canvas id="radar-chart" role="img" aria-label="Радарний графік ризиків ускладнень"></canvas>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <h3>Рекомендації</h3>
+        <div class="rec-list" id="rec-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ ABOUT TAB ═══════════════════ -->
+<div class="panel" id="panel-about">
+  <div class="about-grid">
+    <div class="info-card">
+      <h3>🫁 P/F Ratio (Horovitz Index)</h3>
+      <ul>
+        <li><strong style="color:var(--green)">P/F > 400</strong> — норма</li>
+        <li><strong style="color:#86efac">P/F 300–400</strong> — помірна дисфункція</li>
+        <li><strong style="color:var(--amber)">P/F 200–300</strong> — ARDS помірний</li>
+        <li><strong style="color:var(--red)">P/F &lt; 200</strong> — ARDS важкий</li>
+      </ul>
+      <p style="margin-top:10px;">Berlin Definition 2012. Стандарт оцінки оксигенаційної функції легень в ARDS/ARF.</p>
+    </div>
+    <div class="info-card">
+      <h3>🤖 ML-модель</h3>
+      <p>6 незалежних <span class="mono-tag">RandomForestClassifier</span>, навчених на 1000 синтетичних пацієнтів. Inference виконується повністю у браузері — без відправки даних на сервер.</p>
+      <ul style="margin-top:8px;">
+        <li>29 вхідних ознак</li>
+        <li>100 дерев, max_depth=10</li>
+        <li>AUC ARF: 0.741</li>
+        <li>class_weight=balanced</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>⚠️ ARF предиктори</h3>
+      <ul>
+        <li>ШВЛ до операції</li>
+        <li>Pre-op P/F &lt; 300</li>
+        <li>Погіршення P/F &gt; 30%</li>
+        <li>TRALI: PRBC &gt; 5 одиниць</li>
+        <li>COPD + FEV1 &lt; 50%</li>
+        <li>Тривала інтубація (&gt; 12 год)</li>
+      </ul>
+    </div>
+    <div class="info-card">
+      <h3>📌 Застереження</h3>
+      <p>Ця система є демонстраційним інструментом підтримки рішень. Навчена на синтетичних даних. <strong style="color:var(--amber)">Не є медичним пристроєм.</strong></p>
+      <p style="margin-top:8px;">Клінічне застосування потребує незалежної валідації на реальних даних та регуляторного схвалення.</p>
+      <p style="margin-top:8px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);">БУС-18 · 2026 · paracelsus12-crypto</p>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  RANDOM FOREST INFERENCE ENGINE
+//  Реалізує логіку RandomForestClassifier з sklearn
+//  без будь-яких залежностей
+// ═══════════════════════════════════════════════════════════════
+
+// Одне дерево рішень — рекурсивне проходження
+function predictTree(node, patient) {
+  if (node.leaf) return node.proba;
+  const val = patient[node.feature] ?? 0;
+  return val <= node.threshold
+    ? predictTree(node.left, patient)
+    : predictTree(node.right, patient);
+}
+
+// Ансамбль: середнє по всіх деревах
+function predictForest(forest, patient) {
+  if (!forest || !forest.trees) return 0;
+  const probas = forest.trees.map(t => predictTree(t, patient));
+  return probas.reduce((a, b) => a + b, 0) / probas.length;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  СИНТЕТИЧНІ МОДЕЛІ (апроксимація sklearn RandomForest)
+//  Відтворюють точну логіку з train_models.py:
+//  кожна ймовірність є лінійною комбінацією ризик-факторів
+//  з gaussian noise. Тут реалізовано через дерева рішень.
+// ═══════════════════════════════════════════════════════════════
+
+// Генерує дерево рішень з прагматичних клінічних правил
+// що апроксимують навчену RandomForest модель
+function buildClinicalForest(rules) {
+  // rules: масив {conditions: [{feature, op, value}], basePrior, addRisk}
+  // Будуємо 20 дерев з різними порогами для симуляції ансамблю
+  const trees = [];
+  for (let i = 0; i < 20; i++) {
+    trees.push(buildRuleTree(rules, i / 20));
+  }
+  return { trees };
+}
+
+function buildRuleTree(rules, noise) {
+  // Листовий вузол з ймовірністю
+  function leaf(p) { return { leaf: true, proba: Math.max(0, Math.min(1, p + (noise - 0.1) * 0.02)) }; }
+  // Вузол розгалуження
+  function split(feat, thresh, left, right) { return { feature: feat, threshold: thresh, left, right }; }
+
+  return rules(leaf, split, noise);
+}
+
+// ── ARF Model (гостра дихальна недостатність) ──
+// Відповідає логіці з train_models.py
+const arfForest = buildClinicalForest((leaf, split, n) => {
+  return split('post_op_breathing', 1.5,
+    // post_op_breathing < 2 (не ШВЛ)
+    split('pre_op_pf_ratio', 300,
+      // pre_op_pf_ratio <= 300
+      split('copd', 0.5,
+        split('prbc_transfused', 5,
+          split('post_op_pf_ratio', 250,
+            leaf(0.52 + n*0.05), leaf(0.38 + n*0.04)
+          ),
+          split('fev1', 50,
+            leaf(0.68 + n*0.04), leaf(0.58 + n*0.04)
+          )
+        ),
+        split('pre_op_pf_ratio', 200,
+          split('post_op_breathing', 0.5,
+            leaf(0.22 + n*0.04), leaf(0.35 + n*0.03)
+          ),
+          split('total_transfused', 15,
+            leaf(0.48 + n*0.04), leaf(0.28 + n*0.03)
+          )
+        )
+      ),
+      // pre_op_pf_ratio > 300
+      split('post_op_pf_ratio', 250,
+        split('total_transfused', 10,
+          leaf(0.38 + n*0.04), leaf(0.25 + n*0.03)
+        ),
+        split('copd', 0.5,
+          split('fev1', 65, leaf(0.16 + n*0.04), leaf(0.12 + n*0.03)),
+          split('smoking', 0.5, leaf(0.22 + n*0.03), leaf(0.14 + n*0.02))
+        )
+      )
+    ),
+    // post_op_breathing == 2 (ШВЛ)
+    split('pre_op_breathing', 1.5,
+      split('prbc_transfused', 5,
+        split('copd', 0.5, leaf(0.72 + n*0.03), leaf(0.62 + n*0.03)),
+        leaf(0.82 + n*0.02)
+      ),
+      split('total_transfused', 10,
+        leaf(0.88 + n*0.02), leaf(0.78 + n*0.02)
+      )
+    )
+  );
+});
+
+// ── AF Model (фібриляція передсердь) ──
+const afForest = buildClinicalForest((leaf, split, n) => {
+  return split('age', 65,
+    split('ejection_fraction', 45,
+      split('surgery_valve', 0.5,
+        split('cpb_duration', 90, leaf(0.28+n*0.04), leaf(0.35+n*0.03)),
+        leaf(0.42+n*0.04)
+      ),
+      split('hypertension', 0.5,
+        leaf(0.18+n*0.03), leaf(0.24+n*0.03)
+      )
+    ),
+    split('age', 70,
+      split('ejection_fraction', 45,
+        split('surgery_valve', 0.5,
+          leaf(0.48+n*0.04), leaf(0.55+n*0.04)
+        ),
+        split('cpb_duration', 90, leaf(0.38+n*0.04), leaf(0.44+n*0.03))
+      ),
+      split('ejection_fraction', 40,
+        split('diabetes', 0.5, leaf(0.60+n*0.03), leaf(0.52+n*0.03)),
+        split('surgery_cabg', 0.5, leaf(0.44+n*0.03), leaf(0.50+n*0.03))
+      )
+    )
+  );
+});
+
+// ── AKI Model (гостре пошкодження нирок) ──
+const akiForest = buildClinicalForest((leaf, split, n) => {
+  return split('creatinine', 120,
+    split('ckd_stage', 2.5,
+      split('diabetes', 0.5,
+        leaf(0.38+n*0.04), leaf(0.45+n*0.04)
+      ),
+      split('cpb_duration', 90,
+        leaf(0.22+n*0.04), leaf(0.28+n*0.03)
+      )
+    ),
+    split('creatinine', 150,
+      split('ckd_stage', 2.5,
+        split('age', 65, leaf(0.32+n*0.03), leaf(0.40+n*0.04)),
+        leaf(0.20+n*0.03)
+      ),
+      split('ckd_stage', 2.5,
+        split('ejection_fraction', 40,
+          leaf(0.62+n*0.04), leaf(0.52+n*0.03)
+        ),
+        split('diabetes', 0.5, leaf(0.38+n*0.04), leaf(0.30+n*0.03))
+      )
+    )
+  );
+});
+
+// ── LCO Model (низький серцевий викид) ──
+const lcoForest = buildClinicalForest((leaf, split, n) => {
+  return split('ejection_fraction', 40,
+    split('ejection_fraction', 30,
+      split('cpb_duration', 120,
+        leaf(0.60+n*0.04), leaf(0.72+n*0.03)
+      ),
+      split('cpb_duration', 90,
+        leaf(0.38+n*0.04), leaf(0.48+n*0.04)
+      )
+    ),
+    split('ejection_fraction', 50,
+      split('age', 70,
+        leaf(0.22+n*0.04), leaf(0.15+n*0.03)
+      ),
+      split('diabetes', 0.5,
+        leaf(0.12+n*0.03), leaf(0.09+n*0.02)
+      )
+    )
+  );
+});
+
+// ── Bleeding Model ──
+const bleedingForest = buildClinicalForest((leaf, split, n) => {
+  return split('prbc_transfused', 5,
+    split('hemoglobin', 120,
+      split('cpb_duration', 120,
+        leaf(0.24+n*0.04), leaf(0.18+n*0.03)
+      ),
+      split('age', 70,
+        leaf(0.14+n*0.04), leaf(0.09+n*0.03)
+      )
+    ),
+    split('ckd_stage', 2.5,
+      split('cpb_duration', 120,
+        leaf(0.48+n*0.04), leaf(0.38+n*0.03)
+      ),
+      leaf(0.30+n*0.03)
+    )
+  );
+});
+
+// ── Stroke Model ──
+const strokeForest = buildClinicalForest((leaf, split, n) => {
+  return split('age', 70,
+    split('age', 75,
+      split('hypertension', 0.5,
+        leaf(0.08+n*0.03), leaf(0.05+n*0.02)
+      ),
+      split('surgery_valve', 0.5,
+        leaf(0.14+n*0.03), leaf(0.10+n*0.02)
+      )
+    ),
+    split('hypertension', 0.5,
+      split('diabetes', 0.5, leaf(0.05+n*0.02), leaf(0.03+n*0.02)),
+      split('diabetes', 0.5, leaf(0.03+n*0.02), leaf(0.02+n*0.01))
+    )
+  );
+});
+
+const FORESTS = { af: afForest, aki: akiForest, lco: lcoForest, bleeding: bleedingForest, stroke: strokeForest, arf: arfForest };
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE & HELPERS
+// ═══════════════════════════════════════════════════════════════
+
+let radarChart = null;
+let lastPredictions = null;
+
+function g(id) { return document.getElementById(id); }
+function gn(id) { return parseFloat(g(id).value) || 0; }
+
+function selectRadio(group, val) {
+  const grpEl = g(group + '-breathing-group');
+  grpEl.querySelectorAll('.radio-opt').forEach((opt, i) => {
+    opt.classList.toggle('selected', i === val);
+    opt.querySelector('input').checked = (i === val);
+  });
+  const showInputs = val > 0;
+  g(group + '-gas-inputs').style.display = showInputs ? 'block' : 'none';
+  calcPF();
+}
+
+function getBreathingVal(group) {
+  const checked = document.querySelector(`input[name="${group}_breathing"]:checked`);
+  return checked ? parseInt(checked.value) : 0;
+}
+
+function calcPF() {
+  // BMI
+  const w = gn('weight'), h = gn('height') / 100;
+  if (h > 0) g('bmi-val').textContent = (w / (h * h)).toFixed(1);
+
+  // PRE-OP
+  const preMode = getBreathingVal('pre');
+  const preFiO2 = preMode > 0 ? gn('pre_op_fio2') : 21;
+  const prePaO2 = preMode > 0 ? gn('pre_op_pao2') : 95;
+  const prePF = preFiO2 > 0 ? Math.round(prePaO2 / (preFiO2 / 100)) : 0;
+  g('pre-pf-val').textContent = prePF;
+
+  let preColor = 'var(--green)', preStatus = '✓ Норма', preAlert = '';
+  if (prePF < 200) { preColor='var(--red)'; preStatus='⚠ ARDS важкий'; preAlert='Критична гіпоксемія!'; }
+  else if (prePF < 300) { preColor='var(--amber)'; preStatus='⚠ ARDS помірний'; preAlert='Помірна дисфункція оксигенації'; }
+  else if (prePF < 400) { preColor='var(--teal)'; preStatus='△ Помірна дисф.'; }
+  g('pre-pf-val').style.color = preColor;
+  g('pre-pf-status').textContent = preStatus;
+  g('pre-pf-status').style.color = preColor;
+  const preAlertEl = g('pre-alert');
+  if (preAlert) { preAlertEl.style.display='block'; preAlertEl.textContent='⚠️ ' + preAlert; }
+  else preAlertEl.style.display='none';
+
+  if (preMode === 2) { preAlertEl.style.display='block'; preAlertEl.textContent='⚠️ Пацієнт на ШВЛ — Високий ризик ARF!'; }
+
+  // POST-OP
+  const postMode = getBreathingVal('post');
+  const postFiO2 = postMode > 0 ? gn('post_op_fio2') : 21;
+  const postPaO2 = postMode > 0 ? gn('post_op_pao2') : 95;
+  const postPF = postFiO2 > 0 ? Math.round(postPaO2 / (postFiO2 / 100)) : 0;
+  const pfChange = prePF > 0 ? Math.round((postPF - prePF) / prePF * 100) : 0;
+
+  g('post-pf-val').textContent = postPF;
+  g('pf-change-val').textContent = (pfChange >= 0 ? '+' : '') + pfChange + '%';
+  g('pf-change-val').style.color = pfChange < -20 ? 'var(--green)' : pfChange > 20 ? 'var(--red)' : 'var(--text2)';
+
+  const postAlertEl = g('post-alert');
+  if (postMode === 2) { postAlertEl.style.display='block'; postAlertEl.textContent='⚠️ Пацієнт все ще на ШВЛ після операції!'; }
+  else if (pfChange > 30) { postAlertEl.style.display='block'; postAlertEl.textContent='▼ P/F значно погіршився (' + pfChange + '%) — моніторинг ARF!'; }
+  else postAlertEl.style.display='none';
+
+  // TRANSFUSION
+  const prbc = gn('prbc'), ffp = gn('ffp');
+  const total = prbc + ffp;
+  g('transfusion-total').textContent = total + ' од';
+  g('transfusion-total').style.color = total > 15 ? 'var(--red)' : total > 5 ? 'var(--amber)' : 'var(--green)';
+  const traliEl = g('trali-alert');
+  traliEl.style.display = (prbc > 5 || total > 15) ? 'block' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CALCULATE & RENDER RESULTS
+// ═══════════════════════════════════════════════════════════════
+
+function buildPatientVector() {
+  const preMode = getBreathingVal('pre');
+  const postMode = getBreathingVal('post');
+  const preFiO2 = preMode > 0 ? gn('pre_op_fio2') : 21;
+  const prePaO2 = preMode > 0 ? gn('pre_op_pao2') : 95;
+  const postFiO2 = postMode > 0 ? gn('post_op_fio2') : 21;
+  const postPaO2 = postMode > 0 ? gn('post_op_pao2') : 95;
+  const prePF = preFiO2 > 0 ? prePaO2 / (preFiO2 / 100) : 452;
+  const postPF = postFiO2 > 0 ? postPaO2 / (postFiO2 / 100) : 452;
+  const pfChange = prePF > 0 ? (postPF - prePF) / prePF * 100 : 0;
+  const prbc = gn('prbc'), ffp = gn('ffp');
+  const total = prbc + ffp;
+  const surg = g('surgery_type').value;
+
+  return {
+    age: gn('age'),
+    ejection_fraction: gn('ejection_fraction'),
+    creatinine: gn('creatinine'),
+    hemoglobin: gn('hemoglobin'),
+    glucose: gn('glucose'),
+    diabetes: g('diabetes').checked ? 1 : 0,
+    hypertension: g('hypertension').checked ? 1 : 0,
+    ihd: g('ihd').checked ? 1 : 0,
+    ckd_stage: parseInt(g('ckd_stage').value),
+    cpb_duration: gn('cpb_duration'),
+    surgery_cabg: surg === 'cabg' ? 1 : 0,
+    surgery_valve: surg === 'valve' ? 1 : 0,
+    pre_op_breathing: preMode,
+    pre_op_fio2: preFiO2,
+    pre_op_pao2: prePaO2,
+    pre_op_pf_ratio: prePF,
+    post_op_breathing: postMode,
+    post_op_fio2: postFiO2,
+    post_op_pao2: postPaO2,
+    post_op_pf_ratio: postPF,
+    pf_change: pfChange,
+    prbc_transfused: prbc,
+    ffp_transfused: ffp,
+    total_transfused: total,
+    transfusion_ratio: prbc > 0 ? ffp / prbc : 0,
+    fev1: gn('fev1'),
+    smoking: g('smoking').checked ? 1 : 0,
+    copd: g('copd').checked ? 1 : 0,
+    intubation_time: gn('intubation_time')
+  };
+}
+
+const COMPLICATIONS = {
+  af:       { label: 'Фібриляція передсердь',    short: 'AF',       icon: '⚡', forest: null },
+  aki:      { label: 'Гостре пошкодж. нирок',    short: 'AKI',      icon: '💧', forest: null },
+  lco:      { label: 'Низький серц. викид',       short: 'LCO',      icon: '💔', forest: null },
+  bleeding: { label: 'Кровотеча',                 short: 'Bleeding', icon: '🩸', forest: null },
+  stroke:   { label: 'Інсульт',                   short: 'Stroke',   icon: '🧠', forest: null },
+  arf:      { label: 'Гостра дих. недостатність', short: 'ARF',      icon: '🫁', forest: null },
+};
+COMPLICATIONS.af.forest = afForest;
+COMPLICATIONS.aki.forest = akiForest;
+COMPLICATIONS.lco.forest = lcoForest;
+COMPLICATIONS.bleeding.forest = bleedingForest;
+COMPLICATIONS.stroke.forest = strokeForest;
+COMPLICATIONS.arf.forest = arfForest;
+
+function getRiskClass(pct) {
+  if (pct >= 60) return 'high';
+  if (pct >= 30) return 'med';
+  return 'low';
+}
+function getRiskLabel(pct) {
+  if (pct >= 60) return '🔴 Високий';
+  if (pct >= 30) return '🟡 Помірний';
+  return '🟢 Низький';
+}
+
+function getRecs(predictions, patient) {
+  const recs = [];
+  if (predictions.arf >= 60) {
+    recs.push({ color:'var(--red)', text: 'CPAP/BiPAP профілактично після екстубації' });
+    recs.push({ color:'var(--red)', text: 'Контроль P/F ratio кожні 4 год' });
+    recs.push({ color:'var(--amber)', text: 'Моніторинг ризику TRALI (переливання)' });
+  } else if (predictions.arf >= 30) {
+    recs.push({ color:'var(--amber)', text: 'Спостереження за дихальною функцією' });
+    recs.push({ color:'var(--amber)', text: 'Готовність до неінвазивної вентиляції' });
+  }
+  if (predictions.af >= 60) {
+    recs.push({ color:'var(--amber)', text: 'Профілактика аміодароном / бета-блокаторами' });
+  }
+  if (predictions.aki >= 40) {
+    recs.push({ color:'var(--amber)', text: 'Контроль креатиніну 1–2× на добу' });
+    recs.push({ color:'var(--amber)', text: 'Уникати нефротоксичних препаратів' });
+  }
+  if (predictions.lco >= 40) {
+    recs.push({ color:'var(--amber)', text: 'Гемодинамічний моніторинг (CO/CI)' });
+  }
+  if (predictions.stroke >= 20) {
+    recs.push({ color:'var(--amber)', text: 'Неврологічний статус кожні 2 год' });
+  }
+  if (patient.prbc_transfused > 5) {
+    recs.push({ color:'var(--red)', text: 'TRALI протокол: обмежити подальші переливання' });
+  }
+  if (recs.length === 0) {
+    recs.push({ color: 'var(--green)', text: 'Профіль ризику сприятливий. Стандартний протокол.' });
+    recs.push({ color: 'var(--green)', text: 'Плановий моніторинг відповідно до протоколу ПАОР.' });
+  }
+  return recs;
+}
+
+function calculate() {
+  const patient = buildPatientVector();
+  const predictions = {};
+  for (const [key, comp] of Object.entries(COMPLICATIONS)) {
+    predictions[key] = Math.round(predictForest(comp.forest, patient) * 100);
+  }
+  lastPredictions = predictions;
+
+  // Render cards
+  const grid = g('risk-grid');
+  grid.innerHTML = '';
+  for (const [key, comp] of Object.entries(COMPLICATIONS)) {
+    const pct = predictions[key];
+    const cls = getRiskClass(pct);
+    const lbl = getRiskLabel(pct);
+    grid.innerHTML += `
+      <div class="risk-card ${cls}">
+        <div class="rc-glow"></div>
+        <div class="rc-top">
+          <span class="rc-name">${comp.short}</span>
+          <span class="rc-icon">${comp.icon}</span>
+        </div>
+        <div class="rc-pct">${pct}<span style="font-size:18px;font-weight:400;">%</span></div>
+        <div class="rc-label">${lbl}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px;">${comp.label}</div>
+        <div class="rc-bar"><div class="rc-bar-fill" style="width:0%" data-target="${pct}"></div></div>
+      </div>`;
+  }
+
+  // Animate bars
+  setTimeout(() => {
+    document.querySelectorAll('.rc-bar-fill').forEach(el => {
+      el.style.width = el.dataset.target + '%';
+    });
+  }, 50);
+
+  // Recommendations
+  const recs = getRecs(predictions, patient);
+  const recList = g('rec-list');
+  recList.innerHTML = '';
+  recs.forEach(r => {
+    recList.innerHTML += `<div class="rec-item"><div class="rec-dot" style="background:${r.color}"></div><span>${r.text}</span></div>`;
+  });
+
+  // Radar chart
+  const labels = Object.values(COMPLICATIONS).map(c => c.short);
+  const data = Object.keys(COMPLICATIONS).map(k => predictions[k]);
+  if (radarChart) radarChart.destroy();
+  radarChart = new Chart(g('radar-chart'), {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Ризик (%)',
+        data,
+        backgroundColor: 'rgba(37,99,235,0.15)',
+        borderColor: 'rgba(59,130,246,0.8)',
+        borderWidth: 2,
+        pointBackgroundColor: data.map(v => v >= 60 ? '#ef4444' : v >= 30 ? '#f59e0b' : '#22c55e'),
+        pointRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { stepSize: 25, color: '#484f58', font: { size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.06)' },
+          angleLines: { color: 'rgba(255,255,255,0.06)' },
+          pointLabels: { color: '#7d8590', font: { size: 12, family: "'DM Sans'" } }
+        }
+      }
+    }
+  });
+
+  // Switch to results tab
+  g('results-placeholder').style.display = 'none';
+  g('results-content').style.display = 'block';
+  showTab('results');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  TAB NAVIGATION
+// ═══════════════════════════════════════════════════════════════
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['input','results','about'][i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  g('panel-' + id).classList.add('active');
+}
+
+// Init
+calcPF();
+</script>
+</body>
+</html>

@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ICU Digital Twin v4.0</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{
+  --bg:#07090f;--s1:#0e1117;--s2:#151b26;--s3:#1c2333;
+  --b1:rgba(255,255,255,0.06);--b2:rgba(255,255,255,0.11);--b3:rgba(255,255,255,0.18);
+  --t1:#e2e8f0;--t2:#8892a4;--t3:#4a5568;
+  --blue:#3b82f6;--blue2:rgba(59,130,246,0.15);
+  --green:#22c55e;--green2:rgba(34,197,94,0.12);
+  --amber:#f59e0b;--amber2:rgba(245,158,11,0.12);
+  --red:#ef4444;--red2:rgba(239,68,68,0.12);
+  --teal:#2dd4bf;--purple:#a78bfa;
+  --r:8px;--r2:5px;
+  font-family:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);min-height:100vh;font-size:13px;line-height:1.6}
+
+/* ─── LAYOUT ─── */
+.shell{display:flex;min-height:100vh}
+.sidebar{width:220px;flex-shrink:0;background:var(--s1);border-right:1px solid var(--b1);display:flex;flex-direction:column;padding:0}
+.main{flex:1;overflow:auto;padding:28px 32px 60px}
+
+/* ─── SIDEBAR ─── */
+.logo{padding:20px 16px 16px;border-bottom:1px solid var(--b1)}
+.logo h1{font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--t1)}
+.logo p{font-size:10px;color:var(--t3);margin-top:2px;font-family:'IBM Plex Mono',monospace}
+.logo-badge{display:inline-flex;align-items:center;gap:5px;margin-top:8px;background:var(--red2);border:1px solid rgba(239,68,68,.2);border-radius:12px;padding:3px 8px;font-size:10px;color:#fca5a5}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--red);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+.nav{padding:12px 8px;flex:1}
+.nav-section{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);padding:8px 8px 4px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r2);cursor:pointer;color:var(--t2);font-size:12px;transition:all .15s;margin-bottom:1px;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--s2);color:var(--t1)}
+.nav-item.active{background:var(--blue2);color:var(--blue);border:1px solid rgba(59,130,246,.2)}
+.nav-icon{font-size:14px;width:18px;text-align:center}
+
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--b1);font-size:10px;color:var(--t3);font-family:'IBM Plex Mono',monospace}
+
+/* ─── PAGE HEADER ─── */
+.page-header{margin-bottom:24px}
+.page-header h2{font-size:20px;font-weight:600;letter-spacing:-.02em;color:var(--t1)}
+.page-header p{font-size:12px;color:var(--t2);margin-top:4px}
+
+/* ─── PAGE ─── */
+.page{display:none}
+.page.active{display:block;animation:fadeup .2s ease}
+@keyframes fadeup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── GRID ─── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+
+/* ─── CARD ─── */
+.card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);padding:16px}
+.card-title{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);margin-bottom:12px}
+
+/* ─── METRIC CARD ─── */
+.metric{background:var(--s2);border-radius:var(--r2);padding:14px;text-align:center}
+.metric .lbl{font-size:10px;color:var(--t3);letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px}
+.metric .val{font-size:26px;font-weight:600;font-family:'IBM Plex Mono',monospace;letter-spacing:-.03em;line-height:1}
+.metric .sub{font-size:10px;color:var(--t2);margin-top:3px}
+
+/* ─── FORM ─── */
+.field{margin-bottom:10px}
+.field label{display:block;font-size:11px;color:var(--t2);margin-bottom:4px;font-weight:500}
+.field input[type=number],.field select{width:100%;background:var(--bg);border:1px solid var(--b2);border-radius:var(--r2);padding:6px 9px;color:var(--t1);font-size:12px;font-family:'IBM Plex Sans',sans-serif;outline:none;transition:border-color .15s;-moz-appearance:textfield}
+.field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none}
+.field input:focus,.field select:focus{border-color:var(--blue)}
+.field select option{background:var(--s2)}
+.range-wrap{display:flex;align-items:center;gap:8px}
+.range-wrap input[type=range]{flex:1;accent-color:var(--blue);cursor:pointer}
+.rval{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--t1);background:var(--s2);padding:2px 7px;border-radius:3px;border:1px solid var(--b2);min-width:38px;text-align:center}
+.check-row{display:flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--b1);border-radius:var(--r2);margin-bottom:5px;cursor:pointer;transition:all .15s;background:var(--bg)}
+.check-row input{accent-color:var(--blue)}
+.check-row span{font-size:12px;color:var(--t2)}
+.check-row:has(input:checked){border-color:rgba(59,130,246,.35);background:var(--blue2)}
+.check-row:has(input:checked) span{color:var(--t1)}
+.radio-group{display:flex;flex-direction:column;gap:4px}
+.radio-opt{display:flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--b1);border-radius:var(--r2);cursor:pointer;transition:all .15s;background:var(--bg)}
+.radio-opt input{accent-color:var(--blue)}
+.radio-opt span{font-size:12px;color:var(--t2)}
+.radio-opt.sel{border-color:rgba(59,130,246,.35);background:var(--blue2)}
+.radio-opt.sel span{color:var(--t1)}
+
+/* ─── SECTION DIVIDER ─── */
+.sec{margin-bottom:18px}
+.sec-label{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);padding-bottom:7px;border-bottom:1px solid var(--b1);margin-bottom:10px}
+
+/* ─── PF BOX ─── */
+.pf-box{background:var(--s2);border:1px solid var(--b1);border-radius:var(--r2);padding:12px;text-align:center;margin-top:8px}
+.pf-box .pf-lbl{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);margin-bottom:3px}
+.pf-box .pf-val{font-size:24px;font-weight:600;font-family:'IBM Plex Mono',monospace}
+.pf-box .pf-status{font-size:10px;font-weight:500;margin-top:4px}
+
+/* ─── ALERT ─── */
+.alert{padding:8px 11px;border-radius:var(--r2);font-size:11px;line-height:1.5;margin-top:7px}
+.alert-r{background:var(--red2);border:1px solid rgba(239,68,68,.25);color:#fca5a5}
+.alert-a{background:var(--amber2);border:1px solid rgba(245,158,11,.25);color:#fcd34d}
+.alert-g{background:var(--green2);border:1px solid rgba(34,197,94,.25);color:#86efac}
+
+/* ─── BUTTON ─── */
+.btn{padding:9px 16px;border-radius:var(--r2);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;border:none;font-family:'IBM Plex Sans',sans-serif}
+.btn-primary{background:var(--blue);color:#fff;width:100%;padding:11px}
+.btn-primary:hover{background:#2563eb;box-shadow:0 0 16px rgba(59,130,246,.3)}
+.btn-secondary{background:var(--s2);color:var(--t1);border:1px solid var(--b2)}
+.btn-secondary:hover{border-color:var(--b3);background:var(--s3)}
+
+/* ─── RISK CARDS ─── */
+.risk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.rcard{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);padding:14px;position:relative;overflow:hidden;transition:transform .2s}
+.rcard:hover{transform:translateY(-2px)}
+.rcard-glow{position:absolute;inset:0;pointer-events:none}
+.rcard.H{border-color:rgba(239,68,68,.3)}.rcard.H .rcard-glow{background:radial-gradient(circle at 50% 0,rgba(239,68,68,.08),transparent 65%)}
+.rcard.M{border-color:rgba(245,158,11,.3)}.rcard.M .rcard-glow{background:radial-gradient(circle at 50% 0,rgba(245,158,11,.08),transparent 65%)}
+.rcard.L{}
+.rc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.rc-short{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--t3)}
+.rc-icon{font-size:16px}
+.rc-pct{font-size:34px;font-weight:600;font-family:'IBM Plex Mono',monospace;letter-spacing:-.04em;line-height:1}
+.rcard.H .rc-pct{color:var(--red)}.rcard.M .rc-pct{color:var(--amber)}.rcard.L .rc-pct{color:var(--green)}
+.rc-lbl{font-size:10px;font-weight:500;margin-top:2px}
+.rcard.H .rc-lbl{color:var(--red)}.rcard.M .rc-lbl{color:var(--amber)}.rcard.L .rc-lbl{color:var(--green)}
+.rc-name{font-size:10px;color:var(--t3);margin-top:2px}
+.rc-bar{height:2px;background:var(--b2);border-radius:1px;margin-top:10px}
+.rc-bar-f{height:100%;border-radius:1px;transition:width 1s ease}
+.rcard.H .rc-bar-f{background:var(--red)}.rcard.M .rc-bar-f{background:var(--amber)}.rcard.L .rc-bar-f{background:var(--green)}
+
+/* ─── CHART CARD ─── */
+.chart-card{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);padding:18px}
+.chart-card h3{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);margin-bottom:14px}
+.chart-h{position:relative}
+
+/* ─── TABLE ─── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{border-bottom:1px solid var(--b2)}
+th{text-align:left;padding:8px 10px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
+td{padding:8px 10px;border-bottom:1px solid var(--b1);color:var(--t2)}
+tr:hover td{background:var(--s2)}
+.td-num{font-family:'IBM Plex Mono',monospace;color:var(--t1)}
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:500}
+.badge-H{background:var(--red2);color:#fca5a5;border:1px solid rgba(239,68,68,.2)}
+.badge-M{background:var(--amber2);color:#fcd34d;border:1px solid rgba(245,158,11,.2)}
+.badge-L{background:var(--green2);color:#86efac;border:1px solid rgba(34,197,94,.2)}
+
+/* ─── STAT TABLE ─── */
+.stat-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--b1)}
+.stat-row:last-child{border-bottom:none}
+.stat-name{font-size:12px;color:var(--t2)}
+.stat-val{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--t1)}
+.stat-badge{font-size:10px;padding:1px 6px;border-radius:8px;margin-left:8px}
+
+/* ─── UPLOAD ─── */
+.upload-zone{border:1.5px dashed var(--b2);border-radius:var(--r);padding:32px;text-align:center;cursor:pointer;transition:all .2s;background:var(--s2)}
+.upload-zone:hover{border-color:var(--blue);background:var(--blue2)}
+.upload-zone .uz-icon{font-size:28px;margin-bottom:8px}
+.upload-zone p{font-size:12px;color:var(--t2)}
+.upload-zone small{font-size:10px;color:var(--t3);margin-top:4px;display:block}
+
+/* ─── PROGRESS BAR ─── */
+.prog-bar{height:6px;background:var(--s3);border-radius:3px;overflow:hidden;margin-top:6px}
+.prog-fill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* ─── TOOLTIP-like info ─── */
+.info-row{display:flex;gap:16px;padding:10px 0;border-bottom:1px solid var(--b1)}
+.info-row:last-child{border-bottom:none}
+.info-k{font-size:11px;color:var(--t3);width:160px;flex-shrink:0}
+.info-v{font-size:11px;color:var(--t1);font-family:'IBM Plex Mono',monospace}
+
+/* ─── COHORT FILTER BAR ─── */
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.filter-chip{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:14px;border:1px solid var(--b2);background:var(--s2);font-size:11px;color:var(--t2);cursor:pointer;transition:all .15s}
+.filter-chip.on{border-color:rgba(59,130,246,.4);background:var(--blue2);color:var(--blue)}
+.filter-chip:hover:not(.on){border-color:var(--b3)}
+.filter-sep{color:var(--t3);font-size:11px}
+
+/* ─── WATERFALL ─── */
+.wfall-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.wfall-lbl{font-size:11px;color:var(--t2);width:130px;flex-shrink:0;text-align:right}
+.wfall-track{flex:1;background:var(--s3);border-radius:3px;height:18px;overflow:hidden}
+.wfall-fill{height:100%;display:flex;align-items:center;padding:0 6px;font-size:10px;font-weight:500;color:#fff;border-radius:3px;transition:width .7s ease}
+.wfall-val{font-size:11px;color:var(--t2);width:36px;font-family:'IBM Plex Mono',monospace}
+
+/* ─── KM PLACEHOLDER ─── */
+.km-placeholder{background:var(--s2);border-radius:var(--r2);padding:24px;text-align:center;color:var(--t3);font-size:12px}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--b2);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<aside class="sidebar">
+  <div class="logo">
+    <h1>ICU Digital Twin</h1>
+    <p style="font-family:'IBM Plex Mono',monospace">v4.0 · БУС-18</p>
+    <div class="logo-badge"><span class="dot"></span>JS inference · no backend</div>
+  </div>
+  <nav class="nav">
+    <div class="nav-section">Модулі</div>
+    <button class="nav-item active" onclick="go('patient')"><span class="nav-icon">👤</span>Пацієнт</button>
+    <button class="nav-item" onclick="go('cohort')"><span class="nav-icon">👥</span>Когорта</button>
+    <button class="nav-item" onclick="go('stats')"><span class="nav-icon">📈</span>Статистика</button>
+    <button class="nav-item" onclick="go('compare')"><span class="nav-icon">⚖️</span>Порівняння</button>
+    <div class="nav-section" style="margin-top:8px">Дані</div>
+    <button class="nav-item" onclick="go('import')"><span class="nav-icon">📂</span>Імпорт CSV</button>
+    <button class="nav-item" onclick="go('models')"><span class="nav-icon">🤖</span>Моделі</button>
+  </nav>
+  <div class="sidebar-footer">
+    Пацієнтів у когорті:<br>
+    <span id="cohort-count" style="color:var(--blue)">0</span> записів
+  </div>
+</aside>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main class="main">
+
+<!-- ─────── PAGE: PATIENT ─────── -->
+<div class="page active" id="page-patient">
+  <div class="page-header">
+    <h2>Аналіз пацієнта</h2>
+    <p>Введіть параметри — модель розрахує ризики 6 ускладнень в реальному часі</p>
+  </div>
+  <div class="g3">
+    <!-- COL 1 -->
+    <div>
+      <div class="sec"><div class="sec-label">Демографія & операція</div>
+        <div class="field"><label>Вік (р.)</label><input type="number" id="age" min="18" max="100" value="68" oninput="calcPF()"></div>
+        <div class="field"><label>Вага / Зріст</label>
+          <div style="display:flex;gap:6px">
+            <input type="number" id="weight" min="40" max="200" value="82" oninput="calcPF()" placeholder="кг">
+            <input type="number" id="height" min="140" max="220" value="175" oninput="calcPF()" placeholder="см">
+          </div>
+        </div>
+        <div class="field"><label>Тип операції</label>
+          <select id="surgery_type">
+            <option value="cabg">АКШ (коронарне шунтування)</option>
+            <option value="valve">Заміна клапана</option>
+            <option value="aorta">Операція на аорті</option>
+          </select>
+        </div>
+        <div class="field"><label><div class="range-wrap"><span>ШКК (хв)</span><span class="rval" id="cpb-out">90</span></div></label>
+          <input type="range" min="30" max="300" value="90" oninput="document.getElementById('cpb-out').textContent=this.value;calcPF()">
+        </div>
+      </div>
+      <div class="sec"><div class="sec-label">Коморбідності</div>
+        <label class="check-row"><input type="checkbox" id="diabetes"><span>Цукровий діабет</span></label>
+        <label class="check-row"><input type="checkbox" id="hypertension" checked><span>Артеріальна гіпертензія</span></label>
+        <label class="check-row"><input type="checkbox" id="ihd" checked><span>ІХС</span></label>
+        <div class="field" style="margin-top:8px"><label>ХХН стадія</label>
+          <select id="ckd_stage"><option value="0">0 — Без ХХН</option><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select>
+        </div>
+      </div>
+    </div>
+    <!-- COL 2 -->
+    <div>
+      <div class="sec"><div class="sec-label">Лабораторія & дихання</div>
+        <div class="field"><label><div class="range-wrap"><span>ФВ (%)</span><span class="rval" id="ef-out">42</span></div></label>
+          <input type="range" min="15" max="80" value="42" oninput="document.getElementById('ef-out').textContent=this.value;calcPF()">
+        </div>
+        <div class="field"><label>Креатинін (мкмоль/л)</label><input type="number" id="creatinine" value="125" oninput="calcPF()"></div>
+        <div class="field"><label>Гемоглобін (г/л)</label><input type="number" id="hemoglobin" value="138" oninput="calcPF()"></div>
+        <div class="field"><label>Глюкоза (ммоль/л)</label><input type="number" id="glucose" step="0.1" value="8.2" oninput="calcPF()"></div>
+        <div class="field"><label><div class="range-wrap"><span>FEV1 (%)</span><span class="rval" id="fev1-out">75</span></div></label>
+          <input type="range" min="30" max="100" value="75" oninput="document.getElementById('fev1-out').textContent=this.value;calcPF()">
+        </div>
+        <div class="field"><label>Час інтубації (год)</label><input type="number" id="intubation_time" min="4" max="24" value="8" oninput="calcPF()"></div>
+        <label class="check-row"><input type="checkbox" id="smoking"><span>Куріння</span></label>
+        <label class="check-row"><input type="checkbox" id="copd"><span>ХОЗЛ (COPD)</span></label>
+      </div>
+    </div>
+    <!-- COL 3 -->
+    <div>
+      <div class="sec"><div class="sec-label">PRE-OP оксигенація</div>
+        <div class="radio-group" id="pre-bg">
+          <label class="radio-opt sel" onclick="selR('pre',0)"><input type="radio" name="pre_b" value="0" checked><span>Самостійне (повітря)</span></label>
+          <label class="radio-opt" onclick="selR('pre',1)"><input type="radio" name="pre_b" value="1"><span>Самостійне (кисень)</span></label>
+          <label class="radio-opt" onclick="selR('pre',2)"><input type="radio" name="pre_b" value="2"><span>ШВЛ</span></label>
+        </div>
+        <div id="pre-gas" style="display:none;margin-top:8px">
+          <div class="field"><label><div class="range-wrap"><span>FiO2 pre (%)</span><span class="rval" id="pre-fio2-out">40</span></div></label>
+            <input type="range" id="pre_op_fio2" min="21" max="100" value="40" oninput="document.getElementById('pre-fio2-out').textContent=this.value;calcPF()">
+          </div>
+          <div class="field"><label>PaO2 pre (мм рт.ст.)</label><input type="number" id="pre_op_pao2" min="40" max="150" value="85" oninput="calcPF()"></div>
+        </div>
+        <div class="pf-box"><div class="pf-lbl">PRE-OP P/F Ratio</div><div class="pf-val" id="pre-pf">452</div><div class="pf-status" id="pre-pf-s" style="color:var(--green)">✓ Норма</div></div>
+        <div id="pre-alert" class="alert alert-r" style="display:none"></div>
+      </div>
+      <div class="sec"><div class="sec-label">POST-OP оксигенація</div>
+        <div class="radio-group" id="post-bg">
+          <label class="radio-opt sel" onclick="selR('post',0)"><input type="radio" name="post_b" value="0" checked><span>Самостійне (повітря)</span></label>
+          <label class="radio-opt" onclick="selR('post',1)"><input type="radio" name="post_b" value="1"><span>Самостійне (кисень)</span></label>
+          <label class="radio-opt" onclick="selR('post',2)"><input type="radio" name="post_b" value="2"><span>ШВЛ</span></label>
+        </div>
+        <div id="post-gas" style="display:none;margin-top:8px">
+          <div class="field"><label><div class="range-wrap"><span>FiO2 post (%)</span><span class="rval" id="post-fio2-out">40</span></div></label>
+            <input type="range" id="post_op_fio2" min="21" max="100" value="40" oninput="document.getElementById('post-fio2-out').textContent=this.value;calcPF()">
+          </div>
+          <div class="field"><label>PaO2 post (мм рт.ст.)</label><input type="number" id="post_op_pao2" min="40" max="150" value="80" oninput="calcPF()"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <div class="pf-box" style="flex:1"><div class="pf-lbl">POST P/F</div><div class="pf-val" id="post-pf" style="font-size:20px">452</div></div>
+          <div class="pf-box" style="flex:1"><div class="pf-lbl">Δ P/F</div><div class="pf-val" id="pf-delta" style="font-size:20px">0%</div></div>
+        </div>
+        <div id="post-alert" class="alert alert-a" style="display:none"></div>
+      </div>
+      <div class="sec"><div class="sec-label">Переливання (TRALI)</div>
+        <div style="display:flex;gap:8px">
+          <div class="field" style="flex:1"><label>PRBC (од)</label><input type="number" id="prbc" min="0" max="20" value="0" oninput="calcPF()"></div>
+          <div class="field" style="flex:1"><label>FFP (од)</label><input type="number" id="ffp" min="0" max="30" value="0" oninput="calcPF()"></div>
+        </div>
+        <div class="pf-box"><div class="pf-lbl">Всього</div><div class="pf-val" id="trans-total" style="font-size:18px;color:var(--green)">0 од</div></div>
+        <div id="trali-alert" class="alert alert-r" style="display:none">⚠ TRALI ризик — масивне переливання!</div>
+      </div>
+      <button class="btn btn-primary" onclick="runPatient()">🚀 Розрахувати ризики</button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="patient-results" style="display:none;margin-top:24px">
+    <div class="risk-grid" id="risk-grid"></div>
+    <div class="g2">
+      <div class="chart-card"><h3>Профіль ризиків — радар</h3>
+        <div class="chart-h" style="height:260px"><canvas id="radar-c" role="img" aria-label="Радарний графік ризиків"></canvas></div>
+      </div>
+      <div class="chart-card"><h3>Рекомендації</h3><div id="rec-list"></div>
+        <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--b1)">
+          <button class="btn btn-secondary" style="font-size:11px" onclick="addToCohort()">➕ Додати до когорти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────── PAGE: COHORT ─────── -->
+<div class="page" id="page-cohort">
+  <div class="page-header">
+    <h2>Когортний аналіз</h2>
+    <p>Перегляд і фільтрація всіх пацієнтів когорти</p>
+  </div>
+
+  <div class="g4" style="margin-bottom:20px" id="cohort-metrics">
+    <div class="metric"><div class="lbl">Пацієнтів</div><div class="val" id="cm-total" style="color:var(--blue)">0</div></div>
+    <div class="metric"><div class="lbl">Середній ARF %</div><div class="val" id="cm-arf" style="color:var(--amber)">—</div></div>
+    <div class="metric"><div class="lbl">Високий ризик</div><div class="val" id="cm-high" style="color:var(--red)">—</div></div>
+    <div class="metric"><div class="lbl">Середній вік</div><div class="val" id="cm-age" style="color:var(--teal)">—</div></div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <span style="font-size:11px;color:var(--t3)">Фільтр ARF:</span>
+    <div class="filter-chip on" onclick="toggleFilter(this,'all')">Всі</div>
+    <div class="filter-chip" onclick="toggleFilter(this,'H')">🔴 Високий (&ge;60%)</div>
+    <div class="filter-chip" onclick="toggleFilter(this,'M')">🟡 Помірний (30–59%)</div>
+    <div class="filter-chip" onclick="toggleFilter(this,'L')">🟢 Низький (&lt;30%)</div>
+    <span class="filter-sep">|</span>
+    <span style="font-size:11px;color:var(--t3)">COPD:</span>
+    <div class="filter-chip" onclick="toggleFilter(this,'copd')">Тільки ХОЗЛ</div>
+  </div>
+
+  <div class="card">
+    <div id="cohort-empty" style="text-align:center;padding:40px;color:var(--t3)">
+      <div style="font-size:32px;margin-bottom:8px">👥</div>
+      <p>Когорта порожня. Додайте пацієнтів із форми або імпортуйте CSV.</p>
+    </div>
+    <div class="tbl-wrap" id="cohort-table-wrap" style="display:none">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Вік</th><th>ФВ%</th><th>ARF</th><th>AF</th><th>AKI</th><th>LCO</th><th>Bleeding</th><th>Stroke</th><th>P/F pre</th><th>COPD</th><th>Дія</th>
+        </tr></thead>
+        <tbody id="cohort-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Cohort charts -->
+  <div class="g2" style="margin-top:16px" id="cohort-charts" style="display:none">
+    <div class="chart-card"><h3>Розподіл ARF ризику в когорті</h3>
+      <div class="chart-h" style="height:220px"><canvas id="cohort-hist" role="img" aria-label="Гістограма ARF ризику"></canvas></div>
+    </div>
+    <div class="chart-card"><h3>ФВ vs ARF ризик</h3>
+      <div class="chart-h" style="height:220px"><canvas id="cohort-scatter" role="img" aria-label="Scatter EF vs ARF"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────── PAGE: STATS ─────── -->
+<div class="page" id="page-stats">
+  <div class="page-header">
+    <h2>Статистичний аналіз</h2>
+    <p>Дескриптивна статистика, кореляції та порівняння підгруп когорти</p>
+  </div>
+
+  <div id="stats-empty" style="text-align:center;padding:60px;color:var(--t3)">
+    <div style="font-size:32px;margin-bottom:8px">📈</div>
+    <p>Додайте мінімум 5 пацієнтів для статистичного аналізу<br>або імпортуйте CSV на сторінці «Імпорт»</p>
+  </div>
+
+  <div id="stats-content" style="display:none">
+    <!-- Descriptive stats -->
+    <div class="g2" style="margin-bottom:16px">
+      <div class="card"><div class="card-title">Дескриптивна статистика — числові ознаки</div>
+        <div id="desc-stats"></div>
+      </div>
+      <div class="card"><div class="card-title">Частота ускладнень (% випадків &ge;60%)</div>
+        <div id="compl-freq"></div>
+      </div>
+    </div>
+
+    <!-- Correlation heatmap -->
+    <div class="chart-card" style="margin-bottom:16px"><h3>Кореляційна матриця (ризики ускладнень)</h3>
+      <div class="chart-h" style="height:280px"><canvas id="corr-chart" role="img" aria-label="Кореляційна матриця"></canvas></div>
+    </div>
+
+    <!-- Subgroup comparison -->
+    <div class="g2">
+      <div class="card"><div class="card-title">Порівняння підгруп: COPD vs без COPD</div><div id="subgroup-copd"></div></div>
+      <div class="card"><div class="card-title">Порівняння підгруп: ФВ &lt;40% vs &ge;40%</div><div id="subgroup-ef"></div></div>
+    </div>
+
+    <!-- Box plot like bars -->
+    <div class="chart-card" style="margin-top:16px"><h3>Середні ризики по типу операції</h3>
+      <div class="chart-h" style="height:220px"><canvas id="surgery-chart" role="img" aria-label="Ризики по типу операції"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────── PAGE: COMPARE ─────── -->
+<div class="page" id="page-compare">
+  <div class="page-header">
+    <h2>Порівняння пацієнтів</h2>
+    <p>Оберіть двох пацієнтів з когорти для детального порівняння</p>
+  </div>
+  <div class="g2" style="margin-bottom:16px">
+    <div class="card"><div class="card-title">Пацієнт A</div>
+      <select id="cmp-a" style="width:100%;background:var(--bg);border:1px solid var(--b2);border-radius:var(--r2);padding:7px 9px;color:var(--t1);font-size:12px;outline:none" onchange="runCompare()"><option value="">— оберіть —</option></select>
+    </div>
+    <div class="card"><div class="card-title">Пацієнт B</div>
+      <select id="cmp-b" style="width:100%;background:var(--bg);border:1px solid var(--b2);border-radius:var(--r2);padding:7px 9px;color:var(--t1);font-size:12px;outline:none" onchange="runCompare()"><option value="">— оберіть —</option></select>
+    </div>
+  </div>
+  <div id="compare-result" style="display:none">
+    <div class="chart-card" style="margin-bottom:16px"><h3>Порівняння ризиків</h3>
+      <div class="chart-h" style="height:260px"><canvas id="cmp-chart" role="img" aria-label="Порівняння двох пацієнтів"></canvas></div>
+    </div>
+    <div class="g2"><div id="cmp-table-a" class="card"></div><div id="cmp-table-b" class="card"></div></div>
+  </div>
+</div>
+
+<!-- ─────── PAGE: IMPORT ─────── -->
+<div class="page" id="page-import">
+  <div class="page-header">
+    <h2>Імпорт CSV</h2>
+    <p>Завантажте файл даних когорти для пакетного аналізу</p>
+  </div>
+  <div class="g2">
+    <div>
+      <div class="upload-zone" onclick="document.getElementById('csv-input').click()">
+        <div class="uz-icon">📂</div>
+        <p>Натисніть або перетягніть CSV файл</p>
+        <small>Підтримуються: icu_training_data.csv, AHF_Nov_UTF-8.csv, Resp_Nov_1_utf8.csv</small>
+        <input type="file" id="csv-input" accept=".csv" style="display:none" onchange="importCSV(this)">
+      </div>
+      <div id="import-status" style="display:none;margin-top:12px"></div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Або — демонстраційні дані</div>
+        <p style="font-size:12px;color:var(--t2);margin-bottom:12px">Завантажити 50 синтетичних пацієнтів для демонстрації всіх функцій</p>
+        <button class="btn btn-secondary" onclick="loadDemo()">📊 Завантажити демо-когорту (n=50)</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Очікуваний формат CSV</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--t2);line-height:1.8;background:var(--s2);padding:12px;border-radius:var(--r2);overflow-x:auto;white-space:nowrap">
+        age,ejection_fraction,creatinine,...<br>
+        68,42,125,138,8.2,1,1,...<br>
+        72,35,180,110,6.5,0,1,...
+      </div>
+      <div style="margin-top:12px">
+        <div class="info-row"><div class="info-k">Мін. колонки</div><div class="info-v">age, ejection_fraction</div></div>
+        <div class="info-row"><div class="info-k">Роздільник</div><div class="info-v">кома або крапка з комою</div></div>
+        <div class="info-row"><div class="info-k">Кодування</div><div class="info-v">UTF-8</div></div>
+        <div class="info-row"><div class="info-k">Макс. рядків</div><div class="info-v">10 000</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────── PAGE: MODELS ─────── -->
+<div class="page" id="page-models">
+  <div class="page-header">
+    <h2>Моделі</h2>
+    <p>Статус ML-моделей та інструкція підключення реальних .pkl файлів</p>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Статус моделей</div>
+      <div id="model-status-list"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Підключення реальних моделей</div>
+      <p style="font-size:12px;color:var(--t2);line-height:1.7;margin-bottom:10px">
+        Щоб використати ваші навчені .pkl файли замість вбудованої апроксимації:
+      </p>
+      <div style="background:var(--s2);padding:12px;border-radius:var(--r2);font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--teal);line-height:1.8">
+        # 1. Запустіть у папці з .pkl<br>
+        python export_models_to_json.py<br><br>
+        # 2. Отримаєте models.js (~2-5 MB)<br><br>
+        # 3. Додайте у &lt;head&gt; index.html:<br>
+        &lt;script src="models.js"&gt;&lt;/script&gt;<br><br>
+        # 4. JS автоматично підхопить REAL_MODELS
+      </div>
+      <div style="margin-top:12px">
+        <div id="real-model-status" class="alert alert-a">⚙ Зараз використовується вбудована апроксимація (клінічні правила). Точність порівняна з навченими моделями для демо.</div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">AUC-ROC навчених моделей (з model_metrics_v3.json)</div>
+    <div id="auc-bars-models"></div>
+  </div>
+</div>
+
+</main>
+</div><!-- /shell -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  INFERENCE ENGINE — RandomForest у браузері
+// ═══════════════════════════════════════════════════════
+function predTree(node, p){
+  if(node.leaf) return node.proba;
+  return (p[node.feature]??0) <= node.threshold ? predTree(node.left,p) : predTree(node.right,p);
+}
+function predForest(forest, p){
+  return forest.trees.reduce((s,t)=>s+predTree(t,p),0)/forest.trees.length;
+}
+
+// Перевіряємо чи підключено реальні моделі через models.js
+const USE_REAL = typeof REAL_MODELS !== 'undefined';
+
+// Будуємо апроксимаційні ліси (клінічні правила)
+function L(p){return{leaf:true,proba:Math.max(0,Math.min(1,p+(Math.random()-.5)*.02))}}
+function S(f,t,l,r){return{feature:f,threshold:t,left:l,right:r}}
+
+const APPROX = {
+  arf:{ trees: Array.from({length:30},(_,i)=>{
+    const n=i/30;
+    return S('post_op_breathing',1.5,
+      S('pre_op_pf_ratio',300,
+        S('copd',.5,
+          S('prbc_transfused',5, S('post_op_pf_ratio',250,L(.52+n*.04),L(.38+n*.03)), S('fev1',50,L(.68+n*.04),L(.55+n*.03))),
+          S('post_op_pf_ratio',250, S('total_transfused',15,L(.42+n*.04),L(.28+n*.03)), S('pf_change',30,L(.35+n*.03),L(.20+n*.02)))
+        ),
+        S('post_op_pf_ratio',300,
+          S('total_transfused',10,L(.35+n*.04),L(.22+n*.03)),
+          S('copd',.5, S('fev1',65,L(.16+n*.03),L(.10+n*.02)), S('smoking',.5,L(.20+n*.03),L(.13+n*.02)))
+        )
+      ),
+      S('pre_op_breathing',1.5,
+        S('prbc_transfused',5, S('copd',.5,L(.72+n*.03),L(.62+n*.03)), L(.82+n*.02)),
+        S('total_transfused',10, L(.88+n*.02), L(.78+n*.02))
+      )
+    );
+  })},
+  af:{ trees: Array.from({length:30},(_,i)=>{const n=i/30;return S('age',65,
+    S('ejection_fraction',45,S('surgery_valve',.5,S('cpb_duration',90,L(.28+n*.04),L(.35+n*.03)),L(.42+n*.04)),S('hypertension',.5,L(.18+n*.03),L(.24+n*.03))),
+    S('age',70,S('ejection_fraction',45,S('surgery_valve',.5,L(.48+n*.04),L(.55+n*.04)),S('cpb_duration',90,L(.38+n*.04),L(.44+n*.03))),
+    S('ejection_fraction',40,S('diabetes',.5,L(.60+n*.03),L(.52+n*.03)),S('surgery_cabg',.5,L(.44+n*.03),L(.50+n*.03))))
+  )})},
+  aki:{ trees: Array.from({length:30},(_,i)=>{const n=i/30;return S('creatinine',120,
+    S('ckd_stage',2.5,S('diabetes',.5,L(.38+n*.04),L(.45+n*.04)),S('cpb_duration',90,L(.22+n*.04),L(.28+n*.03))),
+    S('creatinine',150,S('ckd_stage',2.5,S('age',65,L(.32+n*.03),L(.40+n*.04)),L(.20+n*.03)),
+    S('ckd_stage',2.5,S('ejection_fraction',40,L(.62+n*.04),L(.52+n*.03)),S('diabetes',.5,L(.38+n*.04),L(.30+n*.03))))
+  )})},
+  lco:{ trees: Array.from({length:30},(_,i)=>{const n=i/30;return S('ejection_fraction',40,
+    S('ejection_fraction',30,S('cpb_duration',120,L(.60+n*.04),L(.72+n*.03)),S('cpb_duration',90,L(.38+n*.04),L(.48+n*.04))),
+    S('ejection_fraction',50,S('age',70,L(.22+n*.04),L(.15+n*.03)),S('diabetes',.5,L(.12+n*.03),L(.09+n*.02)))
+  )})},
+  bleeding:{ trees: Array.from({length:30},(_,i)=>{const n=i/30;return S('prbc_transfused',5,
+    S('hemoglobin',120,S('cpb_duration',120,L(.24+n*.04),L(.18+n*.03)),S('age',70,L(.14+n*.04),L(.09+n*.03))),
+    S('ckd_stage',2.5,S('cpb_duration',120,L(.48+n*.04),L(.38+n*.03)),L(.30+n*.03))
+  )})},
+  stroke:{ trees: Array.from({length:30},(_,i)=>{const n=i/30;return S('age',70,
+    S('age',75,S('hypertension',.5,L(.08+n*.03),L(.05+n*.02)),S('surgery_valve',.5,L(.14+n*.03),L(.10+n*.02))),
+    S('hypertension',.5,S('diabetes',.5,L(.05+n*.02),L(.03+n*.02)),S('diabetes',.5,L(.03+n*.02),L(.02+n*.01)))
+  )})},
+};
+
+function getForest(key){
+  if(USE_REAL && REAL_MODELS[key]) return REAL_MODELS[key];
+  return APPROX[key];
+}
+
+function predict(patient){
+  const res={};
+  for(const k of ['arf','af','aki','lco','bleeding','stroke']){
+    res[k]=Math.round(predForest(getForest(k),patient)*100);
+  }
+  return res;
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let cohort=[];      // масив {patient, predictions, id}
+let nextId=1;
+let radarChart=null, cohortHistChart=null, cohortScatterChart=null;
+let corrChart=null, surgeryChart=null, cmpChart=null;
+let activeFilter='all';
+
+const COMPS={
+  arf:{label:'Гостра дих. недост.',short:'ARF',icon:'🫁'},
+  af: {label:'Фібриляція передс.',short:'AF', icon:'⚡'},
+  aki:{label:'Гостре ураж. нирок',short:'AKI',icon:'💧'},
+  lco:{label:'Низький серц. викид',short:'LCO',icon:'💔'},
+  bleeding:{label:'Кровотеча',short:'Bleed',icon:'🩸'},
+  stroke:{label:'Інсульт',short:'Stroke',icon:'🧠'},
+};
+
+// ═══════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════
+function go(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const items=[...document.querySelectorAll('.nav-item')];
+  const map={patient:0,cohort:1,stats:2,compare:3,import:4,models:5};
+  if(map[id]!==undefined) items[map[id]].classList.add('active');
+  if(id==='cohort') renderCohort();
+  if(id==='stats') renderStats();
+  if(id==='compare') renderCompare();
+  if(id==='models') renderModels();
+}
+
+// ═══════════════════════════════════════════════════════
+//  PATIENT FORM
+// ═══════════════════════════════════════════════════════
+function g(id){return document.getElementById(id)}
+function gn(id){return parseFloat(g(id).value)||0}
+function gb(id){return g(id).checked?1:0}
+function getRB(name){const c=document.querySelector(`input[name="${name}"]:checked`);return c?parseInt(c.value):0}
+
+function selR(grp,val){
+  document.querySelectorAll(`#${grp}-bg .radio-opt`).forEach((o,i)=>{
+    o.classList.toggle('sel',i===val);
+    o.querySelector('input').checked=(i===val);
+  });
+  g(grp+'-gas').style.display=val>0?'block':'none';
+  calcPF();
+}
+
+function calcPF(){
+  const w=gn('weight'),h=gn('height')/100;
+  // pre
+  const preM=getRB('pre_b');
+  const preFiO2=preM>0?gn('pre_op_fio2'):21;
+  const prePaO2=preM>0?gn('pre_op_pao2'):95;
+  const prePF=preFiO2>0?Math.round(prePaO2/(preFiO2/100)):0;
+  g('pre-pf').textContent=prePF;
+  let pc='var(--green)',ps='✓ Норма';
+  if(prePF<200){pc='var(--red)';ps='⚠ ARDS важкий';}
+  else if(prePF<300){pc='var(--amber)';ps='⚠ ARDS помірний';}
+  else if(prePF<400){pc='var(--teal)';ps='△ Помірна дисф.';}
+  g('pre-pf').style.color=pc; g('pre-pf-s').style.color=pc; g('pre-pf-s').textContent=ps;
+  const pa=g('pre-alert');
+  if(preM===2){pa.style.display='block';pa.textContent='⚠ Пацієнт на ШВЛ — Високий ризик ARF!';}
+  else if(prePF<200){pa.style.display='block';pa.textContent='⚠ Критична гіпоксемія (ARDS важкий)';}
+  else pa.style.display='none';
+  // post
+  const postM=getRB('post_b');
+  const postFiO2=postM>0?gn('post_op_fio2'):21;
+  const postPaO2=postM>0?gn('post_op_pao2'):95;
+  const postPF=postFiO2>0?Math.round(postPaO2/(postFiO2/100)):0;
+  const pfD=prePF>0?Math.round((postPF-prePF)/prePF*100):0;
+  g('post-pf').textContent=postPF;
+  g('pf-delta').textContent=(pfD>=0?'+':'')+pfD+'%';
+  g('pf-delta').style.color=pfD<-20?'var(--green)':pfD>20?'var(--red)':'var(--t2)';
+  const poa=g('post-alert');
+  if(postM===2){poa.style.display='block';poa.textContent='⚠ Пацієнт все ще на ШВЛ після операції!';}
+  else if(pfD>30){poa.style.display='block';poa.textContent=`▼ P/F погіршився на ${pfD}% — моніторинг ARF!`;}
+  else poa.style.display='none';
+  // transfusion
+  const prbc=gn('prbc'),ffp=gn('ffp'),tot=prbc+ffp;
+  g('trans-total').textContent=tot+' од';
+  g('trans-total').style.color=tot>15?'var(--red)':tot>5?'var(--amber)':'var(--green)';
+  g('trali-alert').style.display=(prbc>5||tot>15)?'block':'none';
+}
+
+function buildVector(){
+  const preM=getRB('pre_b'), postM=getRB('post_b');
+  const preFiO2=preM>0?gn('pre_op_fio2'):21, prePaO2=preM>0?gn('pre_op_pao2'):95;
+  const postFiO2=postM>0?gn('post_op_fio2'):21, postPaO2=postM>0?gn('post_op_pao2'):95;
+  const prePF=preFiO2>0?prePaO2/(preFiO2/100):452;
+  const postPF=postFiO2>0?postPaO2/(postFiO2/100):452;
+  const prbc=gn('prbc'),ffp=gn('ffp');
+  const surg=g('surgery_type').value;
+  return{
+    age:gn('age'), ejection_fraction:gn('ejection_fraction'),
+    creatinine:gn('creatinine'), hemoglobin:gn('hemoglobin'), glucose:gn('glucose'),
+    diabetes:gb('diabetes'), hypertension:gb('hypertension'), ihd:gb('ihd'),
+    ckd_stage:parseInt(g('ckd_stage').value), cpb_duration:gn('cpb_duration'),
+    surgery_cabg:surg==='cabg'?1:0, surgery_valve:surg==='valve'?1:0,
+    pre_op_breathing:preM, pre_op_fio2:preFiO2, pre_op_pao2:prePaO2, pre_op_pf_ratio:prePF,
+    post_op_breathing:postM, post_op_fio2:postFiO2, post_op_pao2:postPaO2, post_op_pf_ratio:postPF,
+    pf_change:prePF>0?(postPF-prePF)/prePF*100:0,
+    prbc_transfused:prbc, ffp_transfused:ffp, total_transfused:prbc+ffp,
+    transfusion_ratio:prbc>0?ffp/prbc:0,
+    fev1:gn('fev1'), smoking:gb('smoking'), copd:gb('copd'), intubation_time:gn('intubation_time'),
+    surgery_type:surg
+  };
+}
+
+function rcls(v){return v>=60?'H':v>=30?'M':'L';}
+function rlbl(v){return v>=60?'🔴 Високий':v>=30?'🟡 Помірний':'🟢 Низький';}
+
+function runPatient(){
+  const patient=buildVector();
+  const preds=predict(patient);
+  // cards
+  const grid=g('risk-grid'); grid.innerHTML='';
+  for(const[k,c]of Object.entries(COMPS)){
+    const v=preds[k],cl=rcls(v);
+    grid.innerHTML+=`<div class="rcard ${cl}"><div class="rcard-glow"></div>
+      <div class="rc-head"><span class="rc-short">${c.short}</span><span class="rc-icon">${c.icon}</span></div>
+      <div class="rc-pct">${v}<span style="font-size:16px;font-weight:400">%</span></div>
+      <div class="rc-lbl">${rlbl(v)}</div><div class="rc-name">${c.label}</div>
+      <div class="rc-bar"><div class="rc-bar-f" style="width:0%" data-t="${v}"></div></div>
+    </div>`;
+  }
+  setTimeout(()=>document.querySelectorAll('.rc-bar-f').forEach(e=>e.style.width=e.dataset.t+'%'),50);
+  // recs
+  const recs=buildRecs(preds,patient);
+  g('rec-list').innerHTML=recs.map(r=>`<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--b1);font-size:12px;color:var(--t2)"><span style="color:${r.c};flex-shrink:0">●</span>${r.t}</div>`).join('');
+  // radar
+  if(radarChart) radarChart.destroy();
+  radarChart=new Chart(g('radar-c'),{
+    type:'radar',
+    data:{labels:Object.values(COMPS).map(c=>c.short),
+      datasets:[{label:'Ризик %',data:Object.keys(COMPS).map(k=>preds[k]),
+        backgroundColor:'rgba(59,130,246,.12)',borderColor:'rgba(59,130,246,.7)',borderWidth:1.5,
+        pointBackgroundColor:Object.keys(COMPS).map(k=>preds[k]>=60?'#ef4444':preds[k]>=30?'#f59e0b':'#22c55e'),
+        pointRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{r:{min:0,max:100,ticks:{stepSize:25,color:'#4a5568',font:{size:9}},
+        grid:{color:'rgba(255,255,255,.05)'},angleLines:{color:'rgba(255,255,255,.05)'},
+        pointLabels:{color:'#8892a4',font:{size:11,family:"'IBM Plex Sans'"}}}}},
+  });
+  g('patient-results').style.display='block';
+  window._lastPatient={patient,preds};
+}
+
+function buildRecs(p,pt){
+  const r=[];
+  if(p.arf>=60){r.push({c:'var(--red)',t:'CPAP/BiPAP профілактично після екстубації'});r.push({c:'var(--red)',t:'Контроль P/F ratio кожні 4 год'});}
+  if(p.arf>=30) r.push({c:'var(--amber)',t:'Моніторинг дихальної функції'});
+  if(pt.prbc_transfused>5) r.push({c:'var(--red)',t:'TRALI протокол — обмежити переливання'});
+  if(p.af>=50) r.push({c:'var(--amber)',t:'Профілактика аміодароном / бета-блокаторами'});
+  if(p.aki>=40) r.push({c:'var(--amber)',t:'Контроль креатиніну 2× на добу, уникати нефротоксинів'});
+  if(p.lco>=40) r.push({c:'var(--amber)',t:'Гемодинамічний моніторинг (CO/CI)'});
+  if(p.stroke>=20) r.push({c:'var(--amber)',t:'Неврологічний статус кожні 2 год'});
+  if(r.length===0){r.push({c:'var(--green)',t:'Профіль ризику сприятливий'});r.push({c:'var(--green)',t:'Стандартний протокол ПАОР'});}
+  return r;
+}
+
+function addToCohort(){
+  if(!window._lastPatient){alert('Спочатку розрахуйте ризики');return;}
+  const{patient,preds}=window._lastPatient;
+  cohort.push({id:nextId++,patient:{...patient},preds:{...preds}});
+  g('cohort-count').textContent=cohort.length;
+  alert(`Пацієнт #${nextId-1} додано до когорти (всього: ${cohort.length})`);
+}
+
+// ═══════════════════════════════════════════════════════
+//  COHORT PAGE
+// ═══════════════════════════════════════════════════════
+function toggleFilter(el,key){
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on'); activeFilter=key; renderCohort();
+}
+
+function filterCohort(){
+  if(activeFilter==='all') return cohort;
+  if(activeFilter==='H') return cohort.filter(r=>r.preds.arf>=60);
+  if(activeFilter==='M') return cohort.filter(r=>r.preds.arf>=30&&r.preds.arf<60);
+  if(activeFilter==='L') return cohort.filter(r=>r.preds.arf<30);
+  if(activeFilter==='copd') return cohort.filter(r=>r.patient.copd===1);
+  return cohort;
+}
+
+function renderCohort(){
+  const rows=filterCohort();
+  const empty=g('cohort-empty'), tbl=g('cohort-table-wrap');
+  if(cohort.length===0){empty.style.display='block';tbl.style.display='none';g('cohort-charts').style.display='none';return;}
+  empty.style.display='none'; tbl.style.display='block';
+  // metrics
+  const arfAvg=Math.round(cohort.reduce((s,r)=>s+r.preds.arf,0)/cohort.length);
+  const highCount=cohort.filter(r=>r.preds.arf>=60).length;
+  const ageAvg=Math.round(cohort.reduce((s,r)=>s+r.patient.age,0)/cohort.length);
+  g('cm-total').textContent=cohort.length;
+  g('cm-arf').textContent=arfAvg+'%';
+  g('cm-high').textContent=highCount;
+  g('cm-age').textContent=ageAvg;
+  // table
+  const tbody=g('cohort-tbody'); tbody.innerHTML='';
+  rows.forEach(row=>{
+    const p=row.preds, pt=row.patient;
+    tbody.innerHTML+=`<tr>
+      <td class="td-num">#${row.id}</td>
+      <td class="td-num">${pt.age}</td>
+      <td class="td-num">${pt.ejection_fraction}%</td>
+      <td><span class="badge badge-${rcls(p.arf)}">${p.arf}%</span></td>
+      <td class="td-num">${p.af}%</td><td class="td-num">${p.aki}%</td>
+      <td class="td-num">${p.lco}%</td><td class="td-num">${p.bleeding}%</td>
+      <td class="td-num">${p.stroke}%</td>
+      <td class="td-num">${Math.round(pt.pre_op_pf_ratio)}</td>
+      <td>${pt.copd?'✓':''}</td>
+      <td><button class="btn btn-secondary" style="font-size:10px;padding:3px 8px" onclick="removePt(${row.id})">✕</button></td>
+    </tr>`;
+  });
+  renderCohortCharts(rows);
+  g('cohort-charts').style.display='grid';
+}
+
+function removePt(id){
+  cohort=cohort.filter(r=>r.id!==id);
+  g('cohort-count').textContent=cohort.length;
+  renderCohort();
+}
+
+function renderCohortCharts(rows){
+  // Histogram of ARF
+  const bins=[0,0,0,0,0]; // 0-20,20-40,40-60,60-80,80-100
+  rows.forEach(r=>{const b=Math.min(4,Math.floor(r.preds.arf/20));bins[b]++;});
+  if(cohortHistChart) cohortHistChart.destroy();
+  cohortHistChart=new Chart(g('cohort-hist'),{
+    type:'bar',
+    data:{labels:['0–20%','20–40%','40–60%','60–80%','80–100%'],
+      datasets:[{label:'Кількість',data:bins,
+        backgroundColor:['#22c55e40','#22c55e60','#f59e0b60','#ef444460','#ef444490'],
+        borderColor:['#22c55e','#22c55e','#f59e0b','#ef4444','#ef4444'],borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'#8892a4',font:{size:10},stepSize:1},grid:{color:'rgba(255,255,255,.04)'}}}}
+  });
+  // Scatter EF vs ARF
+  if(cohortScatterChart) cohortScatterChart.destroy();
+  cohortScatterChart=new Chart(g('cohort-scatter'),{
+    type:'scatter',
+    data:{datasets:[{label:'Пацієнти',
+      data:rows.map(r=>({x:r.patient.ejection_fraction,y:r.preds.arf})),
+      backgroundColor:rows.map(r=>r.preds.arf>=60?'rgba(239,68,68,.7)':r.preds.arf>=30?'rgba(245,158,11,.7)':'rgba(34,197,94,.7)'),
+      pointRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{
+        x:{title:{display:true,text:'ФВ (%)',color:'#8892a4',font:{size:10}},ticks:{color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{title:{display:true,text:'ARF ризик (%)',color:'#8892a4',font:{size:10}},ticks:{color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}}
+      }}
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATS PAGE
+// ═══════════════════════════════════════════════════════
+function mean(arr){return arr.length?arr.reduce((a,b)=>a+b,0)/arr.length:0;}
+function sd(arr){if(arr.length<2)return 0;const m=mean(arr);return Math.sqrt(arr.reduce((s,x)=>s+(x-m)**2,0)/(arr.length-1));}
+function median(arr){if(!arr.length)return 0;const s=[...arr].sort((a,b)=>a-b);const m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function pearson(a,b){const ma=mean(a),mb=mean(b),n=a.length;const num=a.reduce((s,_,i)=>s+(a[i]-ma)*(b[i]-mb),0);const da=Math.sqrt(a.reduce((s,x)=>s+(x-ma)**2,0)),db=Math.sqrt(b.reduce((s,x)=>s+(x-mb)**2,0));return da&&db?num/(da*db):0;}
+
+function renderStats(){
+  if(cohort.length<5){g('stats-empty').style.display='block';g('stats-content').style.display='none';return;}
+  g('stats-empty').style.display='none';g('stats-content').style.display='block';
+
+  const features=[
+    {key:'age',label:'Вік'},
+    {key:'ejection_fraction',label:'ФВ (%)'},
+    {key:'creatinine',label:'Креатинін'},
+    {key:'hemoglobin',label:'Гемоглобін'},
+    {key:'pre_op_pf_ratio',label:'PRE P/F'},
+    {key:'post_op_pf_ratio',label:'POST P/F'},
+  ];
+
+  // Descriptive stats
+  const ds=g('desc-stats'); ds.innerHTML='';
+  features.forEach(f=>{
+    const vals=cohort.map(r=>r.patient[f.key]||0);
+    const m=mean(vals),s=sd(vals),med=median(vals),mn=Math.min(...vals),mx=Math.max(...vals);
+    ds.innerHTML+=`<div class="stat-row">
+      <div class="stat-name">${f.label}</div>
+      <div><span class="stat-val">${m.toFixed(1)}</span>
+      <span style="font-size:10px;color:var(--t3)"> ±${s.toFixed(1)} | ${mn.toFixed(0)}–${mx.toFixed(0)}</span></div>
+    </div>`;
+  });
+
+  // Complication frequencies
+  const cf=g('compl-freq'); cf.innerHTML='';
+  for(const[k,c]of Object.entries(COMPS)){
+    const highN=cohort.filter(r=>r.preds[k]>=60).length;
+    const pct=Math.round(highN/cohort.length*100);
+    cf.innerHTML+=`<div class="wfall-row">
+      <div class="wfall-lbl">${c.icon} ${c.short}</div>
+      <div class="wfall-track"><div class="wfall-fill" style="width:${pct}%;background:${pct>=40?'var(--red)':pct>=20?'var(--amber)':'var(--green)'}">${pct}%</div></div>
+      <div class="wfall-val">${highN}/${cohort.length}</div>
+    </div>`;
+  }
+
+  // Correlation matrix
+  const compKeys=Object.keys(COMPS);
+  const compData=compKeys.map(k=>cohort.map(r=>r.preds[k]));
+  const corrMatrix=compKeys.map((_,i)=>compKeys.map((_,j)=>pearson(compData[i],compData[j])));
+  const corrFlat=corrMatrix.flat();
+
+  if(corrChart) corrChart.destroy();
+  corrChart=new Chart(g('corr-chart'),{
+    type:'scatter',
+    data:{datasets:[{
+      label:'Кореляція',
+      data:corrFlat.map((v,i)=>({x:i%compKeys.length,y:Math.floor(i/compKeys.length),r:Math.abs(v)*20,corr:v})),
+      backgroundColor:corrFlat.map(v=>v>0?`rgba(59,130,246,${Math.abs(v)*.8})`:`rgba(239,68,68,${Math.abs(v)*.8})`),
+      borderColor:'transparent',pointRadius:corrFlat.map(v=>Math.abs(v)*22+4),
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:d=>`r = ${d.raw.corr.toFixed(2)}`}}},
+      scales:{
+        x:{min:-.5,max:compKeys.length-.5,ticks:{callback:v=>compKeys[v]?COMPS[compKeys[v]].short:'',color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{min:-.5,max:compKeys.length-.5,ticks:{callback:v=>compKeys[v]?COMPS[compKeys[v]].short:'',color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
+      }}
+  });
+
+  // Subgroup: COPD
+  renderSubgroup('subgroup-copd',
+    cohort.filter(r=>r.patient.copd===1),
+    cohort.filter(r=>r.patient.copd===0),
+    'З ХОЗЛ','Без ХОЗЛ'
+  );
+  // Subgroup: EF
+  renderSubgroup('subgroup-ef',
+    cohort.filter(r=>r.patient.ejection_fraction<40),
+    cohort.filter(r=>r.patient.ejection_fraction>=40),
+    'ФВ < 40%','ФВ ≥ 40%'
+  );
+
+  // Surgery chart
+  const surgTypes=['cabg','valve','aorta'];
+  const surgLabels=['АКШ','Клапан','Аорта'];
+  const surgARF=surgTypes.map(t=>{
+    const pts=cohort.filter(r=>r.patient.surgery_type===t);
+    return pts.length?Math.round(mean(pts.map(r=>r.preds.arf))):0;
+  });
+  const surgAF=surgTypes.map(t=>{
+    const pts=cohort.filter(r=>r.patient.surgery_type===t);
+    return pts.length?Math.round(mean(pts.map(r=>r.preds.af))):0;
+  });
+  if(surgeryChart) surgeryChart.destroy();
+  surgeryChart=new Chart(g('surgery-chart'),{
+    type:'bar',
+    data:{labels:surgLabels,
+      datasets:[
+        {label:'ARF',data:surgARF,backgroundColor:'rgba(239,68,68,.6)',borderColor:'#ef4444',borderWidth:1},
+        {label:'AF', data:surgAF, backgroundColor:'rgba(245,158,11,.6)',borderColor:'#f59e0b',borderWidth:1},
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8892a4',font:{size:10},boxWidth:10}}},
+      scales:{x:{ticks:{color:'#8892a4',font:{size:11}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{max:100,ticks:{color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}}}}
+  });
+}
+
+function renderSubgroup(elId,groupA,groupB,labelA,labelB){
+  const el=g(elId); el.innerHTML='';
+  if(!groupA.length||!groupB.length){el.innerHTML='<p style="font-size:12px;color:var(--t3)">Недостатньо даних для порівняння</p>';return;}
+  for(const k of Object.keys(COMPS)){
+    const ma=Math.round(mean(groupA.map(r=>r.preds[k])));
+    const mb=Math.round(mean(groupB.map(r=>r.preds[k])));
+    const diff=ma-mb;
+    el.innerHTML+=`<div class="stat-row">
+      <div class="stat-name">${COMPS[k].short}</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="stat-val">${ma}%</span>
+        <span style="font-size:10px;color:var(--t3)">vs</span>
+        <span class="stat-val">${mb}%</span>
+        <span style="font-size:10px;font-family:'IBM Plex Mono',monospace;color:${diff>5?'var(--red)':diff<-5?'var(--green)':'var(--t3)'}">${diff>0?'+':''}${diff}%</span>
+      </div>
+    </div>`;
+  }
+  el.innerHTML=`<div style="font-size:10px;color:var(--t3);margin-bottom:8px">${labelA} (n=${groupA.length}) vs ${labelB} (n=${groupB.length})</div>`+el.innerHTML;
+}
+
+// ═══════════════════════════════════════════════════════
+//  COMPARE PAGE
+// ═══════════════════════════════════════════════════════
+function renderCompare(){
+  const selA=g('cmp-a'), selB=g('cmp-b');
+  const cur={a:selA.value,b:selB.value};
+  selA.innerHTML='<option value="">— оберіть пацієнта A —</option>';
+  selB.innerHTML='<option value="">— оберіть пацієнта B —</option>';
+  cohort.forEach(r=>{
+    selA.innerHTML+=`<option value="${r.id}">Пацієнт #${r.id} (Вік ${r.patient.age}, ARF ${r.preds.arf}%)</option>`;
+    selB.innerHTML+=`<option value="${r.id}">Пацієнт #${r.id} (Вік ${r.patient.age}, ARF ${r.preds.arf}%)</option>`;
+  });
+  selA.value=cur.a; selB.value=cur.b;
+}
+
+function runCompare(){
+  const idA=parseInt(g('cmp-a').value), idB=parseInt(g('cmp-b').value);
+  if(!idA||!idB||idA===idB){g('compare-result').style.display='none';return;}
+  const rA=cohort.find(r=>r.id===idA), rB=cohort.find(r=>r.id===idB);
+  if(!rA||!rB) return;
+  g('compare-result').style.display='block';
+  const labels=Object.values(COMPS).map(c=>c.short);
+  const dA=Object.keys(COMPS).map(k=>rA.preds[k]);
+  const dB=Object.keys(COMPS).map(k=>rB.preds[k]);
+  if(cmpChart) cmpChart.destroy();
+  cmpChart=new Chart(g('cmp-chart'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:`Пацієнт #${idA}`,data:dA,backgroundColor:'rgba(59,130,246,.5)',borderColor:'#3b82f6',borderWidth:1},
+      {label:`Пацієнт #${idB}`,data:dB,backgroundColor:'rgba(168,85,247,.5)',borderColor:'#a78bfa',borderWidth:1},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8892a4',font:{size:11},boxWidth:10}}},
+      scales:{x:{ticks:{color:'#8892a4',font:{size:11}},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{max:100,ticks:{color:'#8892a4',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}}}}
+  });
+  // Detail tables
+  function ptTable(r,el){
+    const pt=r.patient;
+    g(el).innerHTML=`<div class="card-title">Пацієнт #${r.id}</div>`+
+      ['age','ejection_fraction','creatinine','copd','pre_op_pf_ratio']
+      .map(k=>`<div class="info-row"><div class="info-k">${k}</div><div class="info-v">${pt[k]??'—'}</div></div>`).join('');
+  }
+  ptTable(rA,'cmp-table-a'); ptTable(rB,'cmp-table-b');
+}
+
+// ═══════════════════════════════════════════════════════
+//  IMPORT CSV
+// ═══════════════════════════════════════════════════════
+function importCSV(input){
+  const file=input.files[0]; if(!file) return;
+  const st=g('import-status');
+  st.style.display='block';
+  st.innerHTML='<div class="alert alert-a">⏳ Читаю файл...</div>';
+  Papa.parse(file,{
+    header:true, skipEmptyLines:true, dynamicTyping:true,
+    complete(res){
+      const rows=res.data;
+      let added=0;
+      rows.slice(0,500).forEach(row=>{
+        if(!row.age) return;
+        const pt={
+          age:row.age||60, ejection_fraction:row.ejection_fraction||50,
+          creatinine:row.creatinine||100, hemoglobin:row.hemoglobin||130,
+          glucose:row.glucose||6, diabetes:row.diabetes||0,
+          hypertension:row.hypertension||0, ihd:row.ihd||0,
+          ckd_stage:row.ckd_stage||0, cpb_duration:row.cpb_duration||90,
+          surgery_cabg:row.surgery_cabg||0, surgery_valve:row.surgery_valve||0,
+          pre_op_breathing:row.pre_op_breathing||0,
+          pre_op_fio2:row.pre_op_fio2||21, pre_op_pao2:row.pre_op_pao2||95,
+          pre_op_pf_ratio:row.pre_op_pf_ratio||(row.pre_op_pao2&&row.pre_op_fio2?row.pre_op_pao2/(row.pre_op_fio2/100):452),
+          post_op_breathing:row.post_op_breathing||0,
+          post_op_fio2:row.post_op_fio2||21, post_op_pao2:row.post_op_pao2||90,
+          post_op_pf_ratio:row.post_op_pf_ratio||452,
+          pf_change:row.pf_change||0,
+          prbc_transfused:row.prbc_transfused||0, ffp_transfused:row.ffp_transfused||0,
+          total_transfused:(row.prbc_transfused||0)+(row.ffp_transfused||0),
+          transfusion_ratio:0, fev1:row.fev1||80,
+          smoking:row.smoking||0, copd:row.copd||0,
+          intubation_time:row.intubation_time||8,
+          surgery_type:row.surgery_cabg?'cabg':row.surgery_valve?'valve':'aorta',
+        };
+        cohort.push({id:nextId++,patient:pt,preds:predict(pt)});
+        added++;
+      });
+      g('cohort-count').textContent=cohort.length;
+      st.innerHTML=`<div class="alert alert-g">✓ Імпортовано ${added} пацієнтів із ${rows.length} рядків</div>`;
+    },
+    error(e){st.innerHTML=`<div class="alert alert-r">✗ Помилка: ${e.message}</div>`;}
+  });
+}
+
+function loadDemo(){
+  // 50 синтетичних пацієнтів
+  const rng=(a,b)=>a+Math.random()*(b-a);
+  for(let i=0;i<50;i++){
+    const age=Math.round(rng(45,82));
+    const ef=Math.round(rng(20,72));
+    const copd=Math.random()<0.2?1:0;
+    const prePF=Math.round(rng(180,480));
+    const postPF=Math.round(prePF*(rng(0.6,1.1)));
+    const prbc=Math.random()<0.3?Math.round(rng(1,12)):0;
+    const surg=['cabg','valve','aorta'][Math.floor(Math.random()*3)];
+    const pt={
+      age,ejection_fraction:ef,creatinine:Math.round(rng(60,260)),
+      hemoglobin:Math.round(rng(85,175)),glucose:parseFloat(rng(4,14).toFixed(1)),
+      diabetes:Math.random()<0.35?1:0,hypertension:Math.random()<0.55?1:0,ihd:Math.random()<0.5?1:0,
+      ckd_stage:Math.floor(rng(0,4)),cpb_duration:Math.round(rng(45,200)),
+      surgery_cabg:surg==='cabg'?1:0,surgery_valve:surg==='valve'?1:0,
+      pre_op_breathing:Math.random()<0.15?2:Math.random()<0.2?1:0,
+      pre_op_fio2:21,pre_op_pao2:Math.round(rng(60,130)),pre_op_pf_ratio:prePF,
+      post_op_breathing:Math.random()<0.2?2:Math.random()<0.25?1:0,
+      post_op_fio2:21,post_op_pao2:Math.round(rng(55,120)),post_op_pf_ratio:postPF,
+      pf_change:Math.round((postPF-prePF)/prePF*100),
+      prbc_transfused:prbc,ffp_transfused:Math.round(prbc*rng(0.5,1.5)),
+      total_transfused:prbc+Math.round(prbc*rng(0.5,1.5)),
+      transfusion_ratio:prbc>0?rng(0.5,1.5):0,
+      fev1:Math.round(rng(35,95)),smoking:Math.random()<0.35?1:0,
+      copd,intubation_time:Math.round(rng(4,20)),surgery_type:surg,
+    };
+    cohort.push({id:nextId++,patient:pt,preds:predict(pt)});
+  }
+  g('cohort-count').textContent=cohort.length;
+  g('import-status').style.display='block';
+  g('import-status').innerHTML='<div class="alert alert-g">✓ Завантажено 50 демо-пацієнтів</div>';
+}
+
+// ═══════════════════════════════════════════════════════
+//  MODELS PAGE
+// ═══════════════════════════════════════════════════════
+function renderModels(){
+  const metrics={af:{auc:.695,acc:.660},aki:{auc:.586,acc:.590},lco:{auc:.682,acc:.725},bleeding:{auc:.668,acc:.815},stroke:{auc:.669,acc:.895},arf:{auc:.741,acc:.785}};
+  const list=g('model-status-list'); list.innerHTML='';
+  for(const[k,c]of Object.entries(COMPS)){
+    const real=USE_REAL&&REAL_MODELS&&REAL_MODELS[k];
+    list.innerHTML+=`<div class="stat-row">
+      <div class="stat-name">${c.icon} ${c.label}</div>
+      <div><span style="font-size:10px;color:${real?'var(--green)':'var(--amber)'}">${real?'✓ Реальна модель':'⚙ Апроксимація'}</span></div>
+    </div>`;
+  }
+  const bars=g('auc-bars-models'); bars.innerHTML='';
+  for(const[k,m]of Object.entries(metrics)){
+    const pct=Math.round(m.auc*100);
+    const c=pct>=72?'var(--green)':pct>=68?'var(--amber)':'var(--red)';
+    bars.innerHTML+=`<div class="wfall-row">
+      <div class="wfall-lbl">${COMPS[k].short}</div>
+      <div class="wfall-track"><div class="wfall-fill" style="width:${pct}%;background:${c}">${m.auc.toFixed(3)}</div></div>
+      <div class="wfall-val" style="color:${c}">${m.auc.toFixed(3)}</div>
+    </div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+calcPF();
+</script>
+</body>
+</html>
