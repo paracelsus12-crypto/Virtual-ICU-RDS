@@ -8,6 +8,72 @@ import os
 
 st.set_page_config(page_title="ICU Digital Twin v3", page_icon="❤️", layout="wide")
 
+# ── Дисклеймер ────────────────────────────────────────────
+if 'disclaimer_accepted' not in st.session_state:
+    st.session_state.disclaimer_accepted = False
+
+if not st.session_state.disclaimer_accepted:
+    st.markdown("""
+    <style>
+    .disclaimer-box {
+        max-width: 680px;
+        margin: 80px auto;
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 48px 48px 40px;
+        box-shadow: 0 4px 32px rgba(0,0,0,0.10);
+        text-align: center;
+    }
+    .disclaimer-icon { font-size: 56px; margin-bottom: 12px; }
+    .disclaimer-title { font-size: 24px; font-weight: 700; color: #1E40AF; margin-bottom: 4px; }
+    .disclaimer-sub { font-size: 14px; color: #6B7280; margin-bottom: 28px; }
+    .disclaimer-warning {
+        background: #FFFBEB;
+        border: 1.5px solid #F59E0B;
+        border-radius: 10px;
+        padding: 18px 20px;
+        margin-bottom: 24px;
+        text-align: left;
+    }
+    .disclaimer-warning-title { font-weight: 700; color: #B45309; font-size: 15px; margin-bottom: 8px; }
+    .disclaimer-warning p { color: #78350F; font-size: 13px; margin: 4px 0; line-height: 1.6; }
+    .disclaimer-list {
+        background: #F0F9FF;
+        border: 1px solid #BAE6FD;
+        border-radius: 10px;
+        padding: 16px 20px;
+        margin-bottom: 28px;
+        text-align: left;
+    }
+    .disclaimer-list p { color: #0C4A6E; font-size: 13px; margin: 4px 0; line-height: 1.8; }
+    </style>
+    <div class="disclaimer-box">
+        <div class="disclaimer-icon">🏥</div>
+        <div class="disclaimer-title">ICU Digital Twin v3.0</div>
+        <div class="disclaimer-sub">Система підтримки прийняття клінічних рішень</div>
+        <div class="disclaimer-warning">
+            <div class="disclaimer-warning-title">⚠️ Тільки для наукових та освітніх цілей</div>
+            <p>Ця програма є <strong>інструментом для наукових досліджень та навчання</strong> і не є медичним виробом.</p>
+            <p>Результати розрахунків <strong>не можуть бути підставою</strong> для встановлення діагнозу, призначення або зміни лікування.</p>
+            <p>Усі клінічні рішення приймаються виключно <strong>кваліфікованим медичним персоналом</strong> на підставі повної клінічної картини.</p>
+        </div>
+        <div class="disclaimer-list">
+            <p>✅ Використовується для наукових досліджень</p>
+            <p>✅ Призначено для навчання лікарів та студентів</p>
+            <p>✅ Моделі валідовані на реальних клінічних даних</p>
+            <p>❌ Не є сертифікованим медичним виробом (МВ)</p>
+            <p>❌ Не замінює клінічне судження лікаря</p>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    col_l, col_c, col_r = st.columns([1, 2, 1])
+    with col_c:
+        if st.button("✅ Я розумію — Продовжити", type="primary", use_container_width=True):
+            st.session_state.disclaimer_accepted = True
+            st.rerun()
+    st.stop()
+
 @st.cache_resource
 def load_models():
     models = {}
